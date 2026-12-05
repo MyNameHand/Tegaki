@@ -79,18 +79,43 @@ jobs:
           mv app-arm64-v8a-preview.apk Tegaki-Test-arm64-v8a.apk
           mv app-universal-preview.apk Tegaki-Test-universal.apk
 
+      - name: Write release notes
+        # Commits since the previous published test build. --first-parent keeps an upstream sync
+        # to its single merge line instead of listing every upstream commit.
+        env:
+          TAG: ${{ steps.tag.outputs.TAG }}
+          VERSION: ${{ steps.tag.outputs.VERSION }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -e
+          PREV=$(git tag -l 'r*' --merged HEAD --sort=-v:refname | grep -vx "$TAG" | head -1)
+          {
+            echo "**Tegaki Test $TAG** — rolling test build (\`moe.tegaki.test\`, teal icon, installs alongside stable)."
+            echo
+            if [ -n "$PREV" ]; then
+              echo "### Changes since $PREV"
+              git log --first-parent --no-decorate --format='- %s (%h)' "$PREV..HEAD"
+            else
+              echo "### Changes"
+              git log --first-parent --no-decorate --format='- %s (%h)' -20
+            fi
+            echo
+            echo "*Built from \`$BRANCH\` at version $VERSION. Updates: More → About → Check for updates.*"
+          } > test-release-notes.md
+          cat test-release-notes.md
+
       - name: Create pre-release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.TAG }}
           target_commitish: ${{ github.sha }}
           name: Tegaki Test ${{ steps.tag.outputs.TAG }}
-          draft: true
+          # Published straight away: test builds are dispatched by hand, and a draft hides the
+          # build from the test app's updater. Stable releases keep the draft-first flow.
+          draft: false
           prerelease: true
-          body: |
-            **Tegaki Test ${{ steps.tag.outputs.TAG }}** — rolling test build (`moe.tegaki.test`, teal icon, installs alongside stable).
-
-            Built from `main` at version ${{ steps.tag.outputs.VERSION }}.
+          make_latest: false
+          body_path: test-release-notes.md
           files: |
             app/build/outputs/apk/preview/Tegaki-Test-arm64-v8a.apk
             app/build/outputs/apk/preview/Tegaki-Test-universal.apk
