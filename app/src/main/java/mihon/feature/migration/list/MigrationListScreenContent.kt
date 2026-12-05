@@ -61,6 +61,7 @@ import kotlinx.collections.immutable.persistentListOf
 import mihon.feature.migration.list.models.MigratingManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.Badge
 import tachiyomi.presentation.core.components.BadgeGroup
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
@@ -85,6 +86,7 @@ fun MigrationListScreenContent(
     onCancel: (Long) -> Unit,
     openOptionsDialog: () -> Unit,
     // KMK <--
+    onUseAnyway: (Long) -> Unit,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -175,6 +177,7 @@ fun MigrationListScreenContent(
                         // KMK -->
                         onCancel = { onCancel(item.manga.id) },
                         // KMK <--
+                        onUseAnyway = { onUseAnyway(item.manga.id) },
                     )
                 }
             }
@@ -190,6 +193,8 @@ fun MigrationListItem(
     chapterCount: Int,
     latestChapter: Double?,
     onClick: () -> Unit,
+    /** An extra line under the latest chapter, e.g. why a match is not used. */
+    note: String? = null,
 ) {
     Column(
         modifier = modifier
@@ -258,6 +263,15 @@ fun MigrationListItem(
                 maxLines = 1,
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (note != null) {
+                Text(
+                    text = note,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
@@ -312,6 +326,24 @@ fun MigrationListItemResult(
                     chapterCount = result.chapterCount,
                     latestChapter = result.latestChapter,
                     onClick = { onItemClick(result.manga) },
+                    note = result.missingExtra?.let {
+                        stringResource(KMR.strings.migrationListScreen_missingExtraText, formatChapterNumber(it))
+                    },
+                )
+            }
+            is MigratingManga.SearchResult.Behind -> {
+                MigrationListItem(
+                    modifier = Modifier.fillMaxSize(),
+                    manga = result.manga,
+                    source = result.source,
+                    chapterCount = result.chapterCount,
+                    latestChapter = result.latestChapter,
+                    onClick = { onItemClick(result.manga) },
+                    note = stringResource(
+                        KMR.strings.migrationListScreen_behindText,
+                        result.currentLatest?.let(::formatChapterNumber)
+                            ?: stringResource(MR.strings.migrationListScreen_unknownLatestChapter),
+                    ),
                 )
             }
         }
@@ -329,6 +361,7 @@ private fun MigrationListItemAction(
     // KMK -->
     onCancel: () -> Unit,
     // KMK <--
+    onUseAnyway: () -> Unit,
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val closeMenu = { menuExpanded = false }
@@ -344,7 +377,10 @@ private fun MigrationListItemAction(
                     )
                 }
             }
-            MigratingManga.SearchResult.NotFound, is MigratingManga.SearchResult.Success -> {
+            MigratingManga.SearchResult.NotFound,
+            is MigratingManga.SearchResult.Success,
+            is MigratingManga.SearchResult.Behind,
+            -> {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
@@ -356,6 +392,15 @@ private fun MigrationListItemAction(
                     onDismissRequest = closeMenu,
                     offset = DpOffset(8.dp, (-56).dp),
                 ) {
+                    if (result is MigratingManga.SearchResult.Behind) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(KMR.strings.migrationListScreen_useAnywayActionLabel)) },
+                            onClick = {
+                                closeMenu()
+                                onUseAnyway()
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(MR.strings.migrationListScreen_searchManuallyActionLabel)) },
                         onClick = {

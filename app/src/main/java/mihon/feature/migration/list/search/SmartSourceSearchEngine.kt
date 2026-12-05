@@ -9,6 +9,23 @@ class SmartSourceSearchEngine(extraSearchParams: String?) : BaseSmartSearchEngin
 
     override fun getTitle(result: SManga) = result.originalTitle
 
+    override fun getKey(result: SManga): Any = result.url
+
+    /** Migration's stricter search; see [BaseSmartSearchEngine.verifiedSearch]. */
+    suspend fun migrationSearch(
+        source: Source,
+        title: String,
+        alternativeTitles: List<String>,
+        deep: Boolean,
+    ): Manga? {
+        val names: NamesAction<SManga> = { candidate ->
+            val details = source.getMangaUpdate(candidate, emptyList(), fetchDetails = true, fetchChapters = false).manga
+            listOf(details.title) + AlternativeTitles.fromDescription(details.description)
+        }
+        return verifiedSearch(makeSearchAction(source), names, title, alternativeTitles, deep)
+            ?.toDomainManga(source.id)
+    }
+
     suspend fun regularSearch(source: Source, title: String, alternativeTitles: List<String> = emptyList()): Manga? {
         return regularSearch(makeSearchAction(source), title, alternativeTitles).let {
             it?.toDomainManga(source.id)

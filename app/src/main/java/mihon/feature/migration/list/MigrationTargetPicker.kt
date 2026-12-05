@@ -1,5 +1,7 @@
 package mihon.feature.migration.list
 
+import kotlin.math.floor
+
 /**
  * How batch migration picks the source an entry moves to. Kept apart from
  * [MigrationListScreenModel] so the choice can be tested without extensions.
@@ -8,7 +10,7 @@ package mihon.feature.migration.list
  * to a source with fewer chapters loses reading material, so such a match is skipped, and if no
  * source is up to date the entry stays where it is.
  */
-internal object MigrationTargetPicker {
+object MigrationTargetPicker {
 
     /**
      * Whether a match with [targetLatest] / [targetCount] would lose chapters compared to the
@@ -18,8 +20,8 @@ internal object MigrationTargetPicker {
     fun isBehind(currentLatest: Double?, currentCount: Int, targetLatest: Double?, targetCount: Int): Boolean {
         if (currentCount == 0) return false // nothing to lose
         if (targetCount == 0) return true // an empty match is never up to date
-        val current = currentLatest?.takeIf { it >= 0 }
-        val target = targetLatest?.takeIf { it >= 0 }
+        val current = currentLatest?.takeIf { it >= 0 }?.let(::round2)
+        val target = targetLatest?.takeIf { it >= 0 }?.let(::round2)
         return when {
             current == null -> targetCount < currentCount // only unnumbered chapters: compare counts
             target == null -> true // numbered chapters here, none there
@@ -56,19 +58,55 @@ internal object MigrationTargetPicker {
         return close.minByOrNull(load) // first of the least loaded, so ties keep priority order
     }
 
+    /** What a search settled on: the match to use, and otherwise the closest one that was behind. */
+    data class Pick<R>(val match: R?, val closestBehind: R?)
+
     /**
-     * Searches [sources] in order and returns the first match that is not behind, or null.
-     * Stops at the first acceptable match, so it sends no more requests than it needs to.
+     * Searches [sources] in order and picks the first match that is not behind. Stops there, so
+     * it sends no more requests than it needs to. Matches that were behind are remembered so the
+     * closest of them ([closer] ranks two) can be offered if nothing is up to date.
      */
     suspend fun <S, R> firstUpToDate(
         sources: List<S>,
         isBehind: (R) -> Boolean,
+        closer: Comparator<R>,
         search: suspend (S) -> R?,
-    ): R? {
+    ): Pick<R> {
+        val behind = mutableListOf<R>()
         for (source in sources) {
             val result = search(source) ?: continue
-            if (!isBehind(result)) return result
+            if (!isBehind(result)) return Pick(result, null)
+            behind += result
         }
-        return null
+        return Pick(null, behind.maxWithOrNull(closer))
     }
+
+    /**
+     * The chapter number of a trailing **lone extra** in [numbers], or null. A lone extra is a
+     * fractional last chapter whose whole chapter exists and that is the only fraction under it:
+     * `26, 26.5`. Those are usually omake/side stories a source may not carry, so a source ending
+     * at 26 is not treated as behind (see [effectiveLatest]).
+     *
+     * Split chapters stay strict: `47.1, 47.2, 47.3`, or a fraction without its whole chapter, are
+     * parts of the story (common in Japanese web serialisation), and missing one is behind.
+     */
+    fun loneExtra(numbers: Collection<Double>): Double? {
+        val numbered = numbers.filter { it >= 0 }.map(::round2).distinct()
+        val last = numbered.maxOrNull() ?: return null
+        val whole = floor(last)
+        if (last == whole || whole !in numbered) return null
+        val fractionsUnderWhole = numbered.count { floor(it) == whole && it != whole }
+        return last.takeIf { fractionsUnderWhole == 1 }
+    }
+
+    /** The latest chapter a target has to reach: the whole chapter before a [loneExtra]. */
+    fun effectiveLatest(latest: Double?, loneExtra: Double?): Double? =
+        if (loneExtra != null) floor(loneExtra) else latest
+
+    /** A lone extra the target does not have, to point out on the match; null if nothing is missing. */
+    fun missingExtra(loneExtra: Double?, targetLatest: Double?): Double? =
+        loneExtra?.takeIf { (targetLatest?.let(::round2) ?: -1.0) < it }
+
+    // Chapter numbers arrive as floats widened to Double (15.100000381469727).
+    private fun round2(value: Double) = Math.round(value * 100) / 100.0
 }

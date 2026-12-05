@@ -115,27 +115,76 @@ class MigrationTargetPickerTest {
 
     // --- picking ---
 
+    private val byLatest = compareBy<Match> { it.latest }
+
     @Test
     fun `a match that is behind falls through to the next source`() = runBlocking<Unit> {
         val searched = mutableListOf<Long>()
-        MigrationTargetPicker.firstUpToDate(listOf(a, b, c), isBehind = { m: Match -> m.latest < 50.0 }) {
+        MigrationTargetPicker.firstUpToDate(listOf(a, b, c), isBehind = { m: Match -> m.latest < 50.0 }, byLatest) {
             searched += it.id
             Match(it.id, if (it == a) 40.0 else 60.0)
-        } shouldBe Match(2, 60.0)
+        }.match shouldBe Match(2, 60.0)
         searched shouldBe listOf(1L, 2L) // stops at the first good match: no extra requests
     }
 
     @Test
-    fun `if every match is behind nothing is picked`() = runBlocking<Unit> {
-        MigrationTargetPicker.firstUpToDate(listOf(a, b, c), isBehind = { _: Match -> true }) {
-            Match(it.id, 1.0)
-        } shouldBe null
+    fun `if every match is behind nothing is picked, but the closest is offered`() = runBlocking<Unit> {
+        MigrationTargetPicker.firstUpToDate(listOf(a, b, c), isBehind = { _: Match -> true }, byLatest) {
+            Match(it.id, it.id * 10.0)
+        } shouldBe MigrationTargetPicker.Pick(null, Match(3, 30.0))
     }
 
     @Test
     fun `sources without the title are skipped`() = runBlocking<Unit> {
-        MigrationTargetPicker.firstUpToDate(listOf(a, b), isBehind = { _: Match -> false }) {
+        MigrationTargetPicker.firstUpToDate(listOf(a, b), isBehind = { _: Match -> false }, byLatest) {
             if (it == a) null else Match(it.id, 5.0)
-        } shouldBe Match(2, 5.0)
+        } shouldBe MigrationTargetPicker.Pick(Match(2, 5.0), null)
+    }
+
+    // --- lone extras (user's examples: Sakurai-san 26 -> 26.5, Sensei wa Koi 47 -> 47.5) ---
+
+    private fun extra(vararg n: Double) = MigrationTargetPicker.loneExtra(n.toList())
+
+    @Test
+    fun `a trailing half chapter after its whole chapter is a lone extra`() {
+        extra(24.0, 25.0, 26.0, 26.5) shouldBe 26.5
+        extra(46.0, 47.0, 47.5) shouldBe 47.5
+    }
+
+    @Test
+    fun `split chapters are never extras`() {
+        extra(46.0, 47.1, 47.2, 47.3) shouldBe null // no whole 47
+        extra(47.0, 47.1, 47.2) shouldBe null // more than one part under 47
+        extra(1.1, 1.2, 1.3, 2.1) shouldBe null
+    }
+
+    @Test
+    fun `whole, unnumbered or empty endings have no extra`() {
+        extra(1.0, 2.0, 3.0) shouldBe null
+        extra(-1.0, -1.0) shouldBe null
+        extra() shouldBe null
+    }
+
+    @Test
+    fun `float noise from the database does not matter`() {
+        extra(15.0, 15.100000381469727) shouldBe 15.1
+    }
+
+    @Test
+    fun `a source ending at the whole chapter is up to date, and the missing extra is reported`() {
+        val mustReach = MigrationTargetPicker.effectiveLatest(26.5, 26.5)
+        behind(mustReach, 59, 26.0, 28) shouldBe false
+        behind(mustReach, 59, 25.0, 27) shouldBe true // still behind when a whole chapter is missing
+        MigrationTargetPicker.missingExtra(26.5, 26.0) shouldBe 26.5
+        MigrationTargetPicker.missingExtra(26.5, 26.5) shouldBe null
+        MigrationTargetPicker.missingExtra(null, 26.0) shouldBe null
+    }
+
+    @Test
+    fun `split parts stay strict`() {
+        val loneExtra = extra(47.0, 47.1, 47.2, 47.3)
+        val mustReach = MigrationTargetPicker.effectiveLatest(47.3, loneExtra)
+        behind(mustReach, 50, 47.1, 48) shouldBe true
+        behind(mustReach, 50, 47.3, 50) shouldBe false
     }
 }

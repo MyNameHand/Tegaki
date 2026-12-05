@@ -122,6 +122,7 @@ class MigrationListScreen(
             onCancel = { screenModel.cancelManga(it) },
             openOptionsDialog = screenModel::openOptionsDialog,
             // KMK <--
+            onUseAnyway = screenModel::useBehindMatch,
         )
 
         when (val dialog = state.dialog) {

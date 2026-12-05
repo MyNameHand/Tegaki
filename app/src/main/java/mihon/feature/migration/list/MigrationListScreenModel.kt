@@ -93,6 +93,7 @@ class MigrationListScreenModel(
                             manga = manga,
                             chapterCount = chapterInfo.chapterCount,
                             latestChapter = chapterInfo.latestChapter,
+                            loneExtra = chapterInfo.loneExtra,
                             source = sourceManager.getOrStub(manga.source).getNameForMangaInfo(
                                 // KMK -->
                                 if (manga.source == MERGED_SOURCE_ID) {
@@ -124,10 +125,11 @@ class MigrationListScreenModel(
         ChapterInfo(
             latestChapter = chapters.maxOfOrNull { it.chapterNumber },
             chapterCount = chapters.size,
+            loneExtra = MigrationTargetPicker.loneExtra(chapters.map { it.chapterNumber }),
         )
     }
 
-    private suspend fun Manga.toSuccessSearchResult(): SearchResult.Success {
+    private suspend fun Manga.toSuccessSearchResult(missingExtra: Double? = null): SearchResult.Success {
         val chapterInfo = getChapterInfo(id)
         val source = sourceManager.getOrStub(source).getNameForMangaInfo()
         return SearchResult.Success(
@@ -135,6 +137,7 @@ class MigrationListScreenModel(
             chapterCount = chapterInfo.chapterCount,
             latestChapter = chapterInfo.latestChapter,
             source = source,
+            missingExtra = missingExtra,
         )
     }
 
@@ -158,20 +161,23 @@ class MigrationListScreenModel(
         }
 
         for (manga in mangas) {
+            // A trailing lone extra (26 -> 26.5) does not have to be matched; split parts do.
+            val mustReach = MigrationTargetPicker.effectiveLatest(manga.latestChapter, manga.loneExtra)
             val isBehind = { match: Pair<Manga, ChapterInfo> ->
                 MigrationTargetPicker.isBehind(
-                    currentLatest = manga.latestChapter,
+                    currentLatest = mustReach,
                     currentCount = manga.chapterCount,
                     targetLatest = match.second.latestChapter,
                     targetCount = match.second.chapterCount,
                 )
             }
+            val closer = compareBy<Pair<Manga, ChapterInfo>>({ it.second.latestChapter ?: -1.0 }, { it.second.chapterCount })
             if (!currentCoroutineContext().isActive) break
             if (manga.manga.id !in state.value.mangaIds) continue
             if (manga.searchResult.value != SearchResult.Searching) continue
             if (!manga.migrationScope.isActive) continue
 
-            val result = try {
+            val pick = try {
                 // KMK -->
                 manga.searchingJob = manga.migrationScope.async {
                     // KMK <--
@@ -187,18 +193,26 @@ class MigrationListScreenModel(
                             }
                         }
                             .mapNotNull { it.await() }
-                            // Never pick a match that would lose chapters, even the furthest one.
-                            .filterNot(isBehind)
                     }
+                    // Never pick a match that would lose chapters, even the furthest one; the
+                    // closest of those is only offered.
+                    fun split(all: List<Pair<Manga, ChapterInfo>>, choose: (List<Pair<Manga, ChapterInfo>>) -> Pair<Manga, ChapterInfo>?) =
+                        all.partition { !isBehind(it) }.let { (upToDate, behind) ->
+                            MigrationTargetPicker.Pick(choose(upToDate), behind.maxWithOrNull(closer))
+                        }
                     when {
-                        spreadAcrossSources -> MigrationTargetPicker.pickSpread(
-                            searchAll(),
-                            latest = { it.second.latestChapter },
-                            count = { it.second.chapterCount },
-                            load = { load[it.first.source] ?: 0 },
-                        )
-                        prioritizeByChapters -> searchAll().maxByOrNull { it.second.latestChapter ?: 0.0 }
-                        else -> MigrationTargetPicker.firstUpToDate(sources, isBehind) { source ->
+                        spreadAcrossSources -> split(searchAll()) { upToDate ->
+                            MigrationTargetPicker.pickSpread(
+                                upToDate,
+                                latest = { it.second.latestChapter },
+                                count = { it.second.chapterCount },
+                                load = { load[it.first.source] ?: 0 },
+                            )
+                        }
+                        prioritizeByChapters -> split(searchAll()) { upToDate ->
+                            upToDate.maxByOrNull { it.second.latestChapter ?: 0.0 }
+                        }
+                        else -> MigrationTargetPicker.firstUpToDate(sources, isBehind, closer) { source ->
                             searchSource(manga.manga, source, deepSearchMode)
                         }
                     }
@@ -209,19 +223,27 @@ class MigrationListScreenModel(
             } catch (_: CancellationException) {
                 continue
             }
+            val result = pick?.match
+            val shown = result ?: pick?.closestBehind
 
-            if (result != null && result.first.thumbnailUrl == null) {
+            if (shown != null && shown.first.thumbnailUrl == null) {
                 try {
-                    updateMangaFromRemote(result.first, fetchDetails = true, manualFetch = true).getOrThrow().manga
+                    updateMangaFromRemote(shown.first, fetchDetails = true, manualFetch = true).getOrThrow().manga
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                 }
             }
 
-            manga.searchResult.value = result?.first?.toSuccessSearchResult() ?: SearchResult.NotFound
+            manga.searchResult.value = when {
+                result != null -> result.first.toSuccessSearchResult(
+                    missingExtra = MigrationTargetPicker.missingExtra(manga.loneExtra, result.second.latestChapter),
+                )
+                shown != null -> shown.first.toBehindSearchResult(currentLatest = mustReach)
+                else -> SearchResult.NotFound
+            }
 
-            if (result == null && hideUnmatched) {
+            if (shown == null && hideUnmatched) {
                 removeManga(manga)
             }
             if (result != null &&
@@ -249,11 +271,7 @@ class MigrationListScreenModel(
         return try {
             // Sources list different titles for the same series, so match against all of them.
             val alternativeTitles = AlternativeTitles.fromDescription(manga.description)
-            val searchResult = if (deepSearchMode) {
-                smartSearchEngine.deepSearch(source, manga.title, alternativeTitles)
-            } else {
-                smartSearchEngine.regularSearch(source, manga.title, alternativeTitles)
-            }
+            val searchResult = smartSearchEngine.migrationSearch(source, manga.title, alternativeTitles, deepSearchMode)
 
             if (searchResult == null || (searchResult.url == manga.url && source.id == manga.source)) return null
 
@@ -288,6 +306,32 @@ class MigrationListScreenModel(
         }
         if (items.isEmpty()) {
             navigateBack()
+        }
+    }
+
+    private suspend fun Manga.toBehindSearchResult(currentLatest: Double?): SearchResult.Behind {
+        val chapterInfo = getChapterInfo(id)
+        return SearchResult.Behind(
+            manga = this,
+            chapterCount = chapterInfo.chapterCount,
+            latestChapter = chapterInfo.latestChapter,
+            source = sourceManager.getOrStub(source).getNameForMangaInfo(),
+            currentLatest = currentLatest,
+        )
+    }
+
+    /** "Use anyway": accept a match that is behind, which the user has looked at. */
+    fun useBehindMatch(mangaId: Long) {
+        screenModelScope.launchIO {
+            val item = items.find { it.manga.id == mangaId } ?: return@launchIO
+            val behind = item.searchResult.value as? SearchResult.Behind ?: return@launchIO
+            item.searchResult.value = SearchResult.Success(
+                manga = behind.manga,
+                chapterCount = behind.chapterCount,
+                latestChapter = behind.latestChapter,
+                source = behind.source,
+            )
+            updateMigrationProgress()
         }
     }
 
@@ -440,7 +484,7 @@ class MigrationListScreenModel(
                     copy = copy,
                     // KMK -->
                     totalCount = state.items.size,
-                    skippedCount = state.items.count { it.searchResult.value == SearchResult.NotFound },
+                    skippedCount = state.items.count { it.searchResult.value !is SearchResult.Success },
                     // KMK <--
                 ),
             )
@@ -476,6 +520,7 @@ class MigrationListScreenModel(
     data class ChapterInfo(
         val latestChapter: Double?,
         val chapterCount: Int,
+        val loneExtra: Double? = null,
     )
 
     sealed interface Dialog {

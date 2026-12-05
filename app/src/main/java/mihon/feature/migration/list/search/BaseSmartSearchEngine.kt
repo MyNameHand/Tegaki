@@ -1,6 +1,7 @@
 package mihon.feature.migration.list.search
 
 import com.aallam.similarity.NormalizedLevenshtein
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
@@ -9,6 +10,9 @@ import java.util.Locale
 
 typealias SearchAction<T> = suspend (String) -> List<T>
 
+/** The names a candidate is listed under on its own details page (title and alternative names). */
+typealias NamesAction<T> = suspend (T) -> List<String>
+
 abstract class BaseSmartSearchEngine<T>(
     private val extraSearchParams: String? = null,
     private val eligibleThreshold: Double = MIN_ELIGIBLE_THRESHOLD,
@@ -16,6 +20,9 @@ abstract class BaseSmartSearchEngine<T>(
     private val normalizedLevenshtein = NormalizedLevenshtein()
 
     protected abstract fun getTitle(result: T): String
+
+    /** Identifies a result, so the same entry returned by several queries is considered once. */
+    protected open fun getKey(result: T): Any = result as Any
 
     /**
      * [alternativeTitles] are other names the series goes by. A result is scored against the best
@@ -50,6 +57,92 @@ abstract class BaseSmartSearchEngine<T>(
             val cleanedMangaTitle = cleanDeepSearchTitle(getTitle(it))
             cleanedTitles.maxOf { known -> normalizedLevenshtein.similarity(known, cleanedMangaTitle) }
         }
+    }
+
+    /**
+     * Migration's search. Unlike [regularSearch] / [deepSearch] it never accepts a result on title
+     * similarity alone unless it is strong, and has no "a lone result is always right" shortcut —
+     * measured on a real library against Atsumaru, those two let ~6% of entries migrate to a
+     * different series. A candidate is accepted when:
+     * - its title scores at least [STRONG_MATCH] against one of the entry's titles, or
+     * - it lists a name the entry also lists ([AlternativeTitles.sharesName]), checked on the
+     *   candidate's details page via [namesAction] for the best [MAX_NAME_CHECKS] candidates.
+     *
+     * If the main title finds nothing acceptable, the entry's alternative titles are searched too
+     * ([AlternativeTitles.retryQueries]).
+     */
+    protected suspend fun verifiedSearch(
+        searchAction: SearchAction<T>,
+        namesAction: NamesAction<T>,
+        title: String,
+        alternativeTitles: List<String>,
+        deep: Boolean,
+    ): T? {
+        val known = listOf(title) + alternativeTitles
+        val checked = mutableSetOf<Any>()
+
+        val first = if (deep) {
+            val cleanedKnown = known.map(::cleanDeepSearchTitle)
+            candidates(searchAction, getDeepSearchQueries(cleanDeepSearchTitle(title))) {
+                val cleaned = cleanDeepSearchTitle(getTitle(it))
+                cleanedKnown.maxOf { k -> normalizedLevenshtein.similarity(k, cleaned) }
+            }
+        } else {
+            candidates(searchAction, listOf(title)) { bestSimilarity(known, getTitle(it)) }
+        }
+        verify(first, known, checked, namesAction)?.let { return it }
+
+        val retries = AlternativeTitles.retryQueries(title, alternativeTitles)
+        if (retries.isEmpty()) return null
+        val more = candidates(searchAction, retries) { bestSimilarity(known, getTitle(it)) }
+        return verify(more, known, checked, namesAction)
+    }
+
+    /** Every result of [queries], best score first, each once. Failed queries count as no results. */
+    private suspend fun candidates(
+        searchAction: SearchAction<T>,
+        queries: List<String>,
+        score: (T) -> Double,
+    ): List<SearchEntry<T>> = supervisorScope {
+        queries.map { query ->
+            async(Dispatchers.Default) {
+                val builtQuery = if (!extraSearchParams.isNullOrBlank()) "$query ${extraSearchParams.trim()}" else query
+                try {
+                    searchAction(builtQuery.sanitize())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+        }
+            .flatMap { it.await() }
+            .distinctBy(::getKey)
+            .map { SearchEntry(it, score(it)) }
+            .sortedByDescending { it.distance }
+    }
+
+    private suspend fun verify(
+        candidates: List<SearchEntry<T>>,
+        known: List<String>,
+        checked: MutableSet<Any>,
+        namesAction: NamesAction<T>,
+    ): T? {
+        val best = candidates.firstOrNull() ?: return null
+        if (best.distance >= STRONG_MATCH) return best.entry
+        // A candidate already looked up for an earlier query is not fetched again.
+        for (candidate in candidates.filter { getKey(it.entry) !in checked }.take(MAX_NAME_CHECKS)) {
+            checked += getKey(candidate.entry)
+            val theirs = try {
+                namesAction(candidate.entry)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (AlternativeTitles.sharesName(known, listOf(getTitle(candidate.entry)) + theirs)) return candidate.entry
+        }
+        return null
     }
 
     private fun bestSimilarity(knownTitles: List<String>, candidate: String): Double {
@@ -176,6 +269,12 @@ abstract class BaseSmartSearchEngine<T>(
 
     companion object {
         const val MIN_ELIGIBLE_THRESHOLD = 0.4
+
+        /** Title similarity that is accepted without checking names (see [verifiedSearch]). */
+        const val STRONG_MATCH = 0.7
+
+        /** Details pages fetched per search to look for a shared name. */
+        const val MAX_NAME_CHECKS = 3
 
         private val titleRegex = Regex("[^a-zA-Z0-9- ]")
         private val titleCyrillicRegex = Regex("[^\\p{L}0-9- ]")

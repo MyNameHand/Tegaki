@@ -194,6 +194,9 @@
     <string name="migrationConfigScreen_smartSearchSingleEntrySubtitle">If enabled, automatically picks the best match result. Otherwise, shows all search results for manual selection.</string>
     <string name="migrationConfigScreen_spreadAcrossSourcesTitle">Spread across sources</string>
     <string name="migrationConfigScreen_spreadAcrossSourcesSubtitle">Search every selected source, then move each entry to the one holding the fewest of your library entries, among those within 2 chapters of the furthest</string>
+    <string name="migrationListScreen_behindText">Behind your copy (ch %1$s)</string>
+    <string name="migrationListScreen_missingExtraText">Missing ch %1$s</string>
+    <string name="migrationListScreen_useAnywayActionLabel">Use anyway</string>
     <!-- Misc -->
     <string name="job_failed_schedule_update_check">Failed to schedule automatic library update: %s</string>
     <string name="job_failed_schedule_backup_check">Failed to schedule automatic backup: %s</string>

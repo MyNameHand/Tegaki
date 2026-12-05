@@ -80,4 +80,100 @@ class AlternativeTitlesTest {
     fun `alternative titles do not make an unrelated result acceptable`() = runBlocking<Unit> {
         Engine().regular(listOf("Solo Leveling", "Omniscient Reader"), romaji, listOf(english)) shouldBe null
     }
+
+    // --- Markdown descriptions (keiyoushi MarkdownDescription, e.g. Atsumaru) ---
+
+    @Test
+    fun `Markdown block with escaped characters`() {
+        AlternativeTitles.fromDescription(
+            "**Year:** 2010\n\n**Alternative Names:**\n- Maidens' Empire\n- \\*Two\\* \\_Three\\_\n- 乙女帝国\n\n**Links:**\n- [AniList](x)",
+        ) shouldBe listOf("Maidens' Empire", "*Two* _Three_", "乙女帝国")
+    }
+
+    // --- names ---
+
+    @Test
+    fun `shared names ignore case, width and punctuation`() {
+        AlternativeTitles.sharesName(listOf("Sensei Can't Teach Me Love"), listOf("SENSEI CANT teach me love")) shouldBe true
+        AlternativeTitles.sharesName(listOf("Sensei Can't Teach Me Love"), listOf("Sensei Can't Teach Me")) shouldBe false
+        AlternativeTitles.sharesName(listOf("乙女のはらわた星の色"), listOf("乙女のはらわた 星の色")) shouldBe true
+        AlternativeTitles.sharesName(listOf("ＯＮＥ ＰＩＥＣＥ"), listOf("One Piece")) shouldBe true
+    }
+
+    @Test
+    fun `names too short to identify a series do not count`() {
+        AlternativeTitles.sharesName(listOf("Oni", "Full Title Here"), listOf("ONI")) shouldBe false
+    }
+
+    @Test
+    fun `retry queries skip the main title and prefer Latin script`() {
+        AlternativeTitles.retryQueries(
+            "Sensei wa Koi o Oshierarenai",
+            listOf("先生は恋を教えられない", "SENSEI WA KOI O OSHIERARENAI", "Sensei Can't Teach Me Love", "這個老師不教戀愛", "The teacher can not tell me love"),
+        ) shouldBe listOf("Sensei Can't Teach Me Love", "The teacher can not tell me love", "先生は恋を教えられない")
+    }
+
+    // --- migration search: the user's 2026-12-05 test run against Atsumaru ---
+
+    private class Migration(private val results: (String) -> List<String>, private val names: Map<String, List<String>>) :
+        BaseSmartSearchEngine<String>() {
+        val lookups = mutableListOf<String>()
+        override fun getTitle(result: String) = result
+        suspend fun search(title: String, alternatives: List<String>, deep: Boolean = false) =
+            verifiedSearch({ results(it) }, {
+                lookups += it
+                names[it] ?: error("details failed")
+            }, title, alternatives, deep)
+    }
+
+    @Test
+    fun `a lone unrelated result is no longer accepted (Sacred Chevalier)`() = runBlocking<Unit> {
+        val lone = listOf("Lift My Curse, Sir Knight")
+        // Before: the single result was taken whatever its title.
+        Engine().regular(lone, "Sacred Chevalier", listOf("Seikuriddo Shuvarie")) shouldBe "Lift My Curse, Sir Knight"
+        Migration({ lone }, mapOf("Lift My Curse, Sir Knight" to listOf("The Monster Lady and the Holy Knight", "괴물 아가씨와 성기사")))
+            .search("Sacred Chevalier", listOf("セイクリッド・シュヴァリエ", "Seikuriddo Shuvarie")) shouldBe null
+    }
+
+    @Test
+    fun `a loose title score is not enough (Oshioki X-Cute vs Punishment for a Villainess, 0_44)`() = runBlocking<Unit> {
+        val junk = listOf("Punishment for a Villainess", "My Master Likes to be Spanked")
+        Migration({ junk }, mapOf("Punishment for a Villainess" to listOf("Akujo no Oshioki", "悪女のおしおき")))
+            .search("Oshioki X-Cute", listOf("Oshioki Execute", "おしおきエクスキュート", "Punishment Execute")) shouldBe null
+    }
+
+    @Test
+    fun `a shared name accepts the right series even when titles look nothing alike (Otome no Harawata)`() = runBlocking<Unit> {
+        val english = "The Color of the Maiden's Intestines and Stars"
+        Migration({ listOf(english) }, mapOf(english to listOf("Otome no Harawata Hoshi no Iro", "乙女のはらわた星の色")))
+            .search("Otome no Harawata Hoshi no Iro", listOf("乙女のはらわた星の色", "星空色的少女心")) shouldBe english
+    }
+
+    @Test
+    fun `a strong title match needs no details lookup (Sakurai-san)`() = runBlocking<Unit> {
+        val engine = Migration({ listOf("Sakurai-san Wants to Be Noticed", "Yuzukawa-san wants you to understand") }, emptyMap())
+        engine.search("Sakurai-san wa Kizuite Hoshii", listOf("Sakurai-san Wants to Be Noticed")) shouldBe
+            "Sakurai-san Wants to Be Noticed"
+        engine.lookups shouldBe emptyList()
+    }
+
+    @Test
+    fun `when the main title finds nothing, alternative titles are searched`() = runBlocking<Unit> {
+        val engine = Migration({ q -> if (q == "Other World Warrior") listOf("Other World Warrior") else emptyList() }, emptyMap())
+        engine.search("Ichajeon Yongbyeong", listOf("이차원 용병", "Other World Warrior")) shouldBe "Other World Warrior"
+    }
+
+    @Test
+    fun `details lookups are capped, failures tolerated, and never repeated`() = runBlocking<Unit> {
+        val results = listOf("Wrong A", "Wrong B", "Wrong C", "Wrong D", "Wrong E")
+        Migration({ results }, emptyMap()).let {
+            it.search("Some Title Here", emptyList()) shouldBe null
+            it.lookups.size shouldBe BaseSmartSearchEngine.MAX_NAME_CHECKS
+        }
+        // The retry with an alternative title gets the same results: only the unchecked ones are looked up.
+        Migration({ results }, mapOf("Wrong A" to listOf("Nope"))).let {
+            it.search("Some Title Here", listOf("Another Name Entirely")) shouldBe null
+            it.lookups.sorted() shouldBe results
+        }
+    }
 }
