@@ -71,7 +71,7 @@ android {
         // versionName, then publish a GitHub release tagged "v<versionName>" (must have
         // >= 3 numeric parts, e.g. v1.13.7). The in-app updater compares the installed
         // versionName against the newest release tag on MyNameHand/Tegaki.
-        // Tegaki versioning tracks the merged Komikku stable base (1.14.1) + fork bump.
+        // Tegaki has its own version scheme from 1.0.0; the Komikku base is stated in release notes.
         versionCode = 3
         versionName = "1.0.2"
 
@@ -300,13 +300,15 @@ dependencies {
     debugImplementation(compose.ui.tooling)
     implementation(compose.ui.tooling.preview)
     implementation(compose.ui.util)
+    implementation(androidx.navigationevent)
 
     implementation(androidx.interpolator)
 
     implementation(androidx.paging.runtime)
     implementation(androidx.paging.compose)
 
-    implementation(libs.bundles.sqlite)
+    implementation(androidx.sqlite.bundled)
+
     // SY -->
     implementation(sylibs.sqlcipher)
     // SY <--
