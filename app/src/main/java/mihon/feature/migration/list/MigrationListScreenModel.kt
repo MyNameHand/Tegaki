@@ -175,8 +175,8 @@ class MigrationListScreenModel(
                 // KMK -->
                 manga.searchingJob = manga.migrationScope.async {
                     // KMK <--
-                    if (prioritizeByChapters && !spreadAcrossSources) {
-                        val sourceSemaphore = Semaphore(5)
+                    // Searches every selected source at once, for the modes that compare them all.
+                    suspend fun searchAll() = Semaphore(5).let { sourceSemaphore ->
                         sources.map { source ->
                             async innerAsync@{
                                 sourceSemaphore.withPermit {
@@ -189,14 +189,16 @@ class MigrationListScreenModel(
                             .mapNotNull { it.await() }
                             // Never pick a match that would lose chapters, even the furthest one.
                             .filterNot(isBehind)
-                            .maxByOrNull { it.second.latestChapter ?: 0.0 }
-                    } else {
-                        val ordered = if (spreadAcrossSources) {
-                            MigrationTargetPicker.orderByLoad(sources, load) { it.id }
-                        } else {
-                            sources
-                        }
-                        MigrationTargetPicker.firstUpToDate(ordered, isBehind) { source ->
+                    }
+                    when {
+                        spreadAcrossSources -> MigrationTargetPicker.pickSpread(
+                            searchAll(),
+                            latest = { it.second.latestChapter },
+                            count = { it.second.chapterCount },
+                            load = { load[it.first.source] ?: 0 },
+                        )
+                        prioritizeByChapters -> searchAll().maxByOrNull { it.second.latestChapter ?: 0.0 }
+                        else -> MigrationTargetPicker.firstUpToDate(sources, isBehind) { source ->
                             searchSource(manga.manga, source, deepSearchMode)
                         }
                     }

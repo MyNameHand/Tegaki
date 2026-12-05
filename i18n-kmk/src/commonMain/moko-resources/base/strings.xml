@@ -193,7 +193,7 @@
     <string name="migrationConfigScreen_smartSearchSingleEntryTitle">Use smart search</string>
     <string name="migrationConfigScreen_smartSearchSingleEntrySubtitle">If enabled, automatically picks the best match result. Otherwise, shows all search results for manual selection.</string>
     <string name="migrationConfigScreen_spreadAcrossSourcesTitle">Spread across sources</string>
-    <string name="migrationConfigScreen_spreadAcrossSourcesSubtitle">Move each entry to whichever selected source holds the fewest of your library entries, instead of always the first</string>
+    <string name="migrationConfigScreen_spreadAcrossSourcesSubtitle">Search every selected source, then move each entry to the one holding the fewest of your library entries, among those within 2 chapters of the furthest</string>
     <!-- Misc -->
     <string name="job_failed_schedule_update_check">Failed to schedule automatic library update: %s</string>
     <string name="job_failed_schedule_backup_check">Failed to schedule automatic backup: %s</string>

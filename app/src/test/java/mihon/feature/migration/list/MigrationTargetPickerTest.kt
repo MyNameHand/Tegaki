@@ -47,25 +47,67 @@ class MigrationTargetPickerTest {
 
     // --- spreading ---
 
+    private data class Found(val source: Long, val latest: Double?, val count: Int)
+
+    private fun spread(matches: List<Found>, load: Map<Long, Int>) = MigrationTargetPicker.pickSpread(
+        matches,
+        latest = { it.latest },
+        count = { it.count },
+        load = { load[it.source] ?: 0 },
+    )
+
     @Test
-    fun `least loaded source is tried first`() {
-        MigrationTargetPicker.orderByLoad(listOf(a, b, c), mapOf(1L to 50, 2L to 3, 3L to 20)) { it.id } shouldBe
-            listOf(b, c, a)
+    fun `spreading picks the least used source among those close to the furthest`() {
+        // The example given to the user: MangaDex 124 (300 entries), Kagane 125 (50), Mangago 120 (10).
+        val mangaDex = Found(1, 124.0, 124)
+        val kagane = Found(2, 125.0, 125)
+        val mangago = Found(3, 120.0, 120)
+        spread(listOf(mangaDex, kagane, mangago), mapOf(1L to 300, 2L to 50, 3L to 10)) shouldBe kagane
+        // If Kagane were the busiest, MangaDex is still within 2 chapters and gets it.
+        spread(listOf(mangaDex, kagane, mangago), mapOf(1L to 300, 2L to 900, 3L to 10)) shouldBe mangaDex
     }
 
     @Test
-    fun `ties and unused sources keep priority order`() {
-        MigrationTargetPicker.orderByLoad(listOf(a, b, c), mapOf(1L to 5, 2L to 5)) { it.id } shouldBe
-            listOf(c, a, b)
-        MigrationTargetPicker.orderByLoad(listOf(a, b, c), emptyMap()) { it.id } shouldBe listOf(a, b, c)
+    fun `exactly the tolerance still counts as close`() {
+        val far = Found(1, 100.0, 100)
+        val edge = Found(2, 98.0, 98)
+        val past = Found(3, 97.5, 98)
+        spread(listOf(far, edge, past), mapOf(1L to 9, 2L to 5, 3L to 0)) shouldBe edge
     }
 
     @Test
-    fun `assignments spread a batch evenly`() = runBlocking<Unit> {
+    fun `spreading ties keep priority order`() {
+        val x = Found(1, 10.0, 10)
+        val y = Found(2, 10.0, 10)
+        spread(listOf(x, y), emptyMap()) shouldBe x
+        spread(listOf(y, x), emptyMap()) shouldBe y
+    }
+
+    @Test
+    fun `spreading compares counts when nothing is numbered`() {
+        val many = Found(1, -1.0, 20)
+        val close = Found(2, null, 18)
+        val few = Found(3, -1.0, 5)
+        spread(listOf(many, close, few), mapOf(1L to 9, 2L to 3, 3L to 0)) shouldBe close
+    }
+
+    @Test
+    fun `numbered matches win over unnumbered ones when spreading`() {
+        val numbered = Found(1, 30.0, 30)
+        val unnumbered = Found(2, -1.0, 40)
+        spread(listOf(numbered, unnumbered), mapOf(1L to 9, 2L to 0)) shouldBe numbered
+    }
+
+    @Test
+    fun `spreading with no matches picks nothing`() {
+        spread(emptyList(), emptyMap()) shouldBe null
+    }
+
+    @Test
+    fun `assignments spread a batch evenly`() {
         val load = mutableMapOf<Long, Int>()
         repeat(9) {
-            val ordered = MigrationTargetPicker.orderByLoad(listOf(a, b, c), load) { it.id }
-            val picked = MigrationTargetPicker.firstUpToDate(ordered, isBehind = { false }) { Match(it.id, 10.0) }!!
+            val picked = spread(listOf(Found(1, 10.0, 10), Found(2, 9.0, 9), Found(3, 11.0, 11)), load)!!
             load.merge(picked.source, 1, Int::plus)
         }
         load shouldBe mapOf(1L to 3, 2L to 3, 3L to 3)

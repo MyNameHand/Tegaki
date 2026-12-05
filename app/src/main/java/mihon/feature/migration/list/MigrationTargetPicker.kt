@@ -27,15 +27,34 @@ internal object MigrationTargetPicker {
         }
     }
 
+    /** How far behind the furthest match a source may be and still take part in spreading. */
+    const val SPREAD_TOLERANCE = 2.0
+
     /**
-     * [sources] reordered so the one holding the fewest library entries is tried first, for
-     * "Spread across sources". Ties keep the user's priority order, so with an empty library this
-     * is the plain priority order.
+     * "Spread across sources". [matches] are in the user's priority order and none of them is
+     * behind. Keeps those within [SPREAD_TOLERANCE] chapters of the furthest one, so spreading
+     * never settles for a source that lags the best available, then takes the one whose source
+     * holds the fewest library entries ([load]). Ties keep priority order.
+     *
+     * When no match has numbered chapters, chapter counts are compared instead.
      */
-    fun <S> orderByLoad(sources: List<S>, load: Map<Long, Int>, id: (S) -> Long): List<S> =
-        sources.withIndex()
-            .sortedWith(compareBy<IndexedValue<S>> { load[id(it.value)] ?: 0 }.thenBy { it.index })
-            .map { it.value }
+    fun <R> pickSpread(
+        matches: List<R>,
+        latest: (R) -> Double?,
+        count: (R) -> Int,
+        load: (R) -> Int,
+    ): R? {
+        if (matches.isEmpty()) return null
+        val numbered = { m: R -> latest(m)?.takeIf { it >= 0 } }
+        val best = matches.mapNotNull(numbered).maxOrNull()
+        val close = if (best != null) {
+            matches.filter { m -> numbered(m)?.let { it >= best - SPREAD_TOLERANCE } == true }
+        } else {
+            val most = matches.maxOf(count)
+            matches.filter { count(it) >= most - SPREAD_TOLERANCE }
+        }
+        return close.minByOrNull(load) // first of the least loaded, so ties keep priority order
+    }
 
     /**
      * Searches [sources] in order and returns the first match that is not behind, or null.
