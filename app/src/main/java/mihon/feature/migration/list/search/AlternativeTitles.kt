@@ -1,5 +1,6 @@
 package mihon.feature.migration.list.search
 
+import com.aallam.similarity.NormalizedLevenshtein
 import java.text.Normalizer
 import java.util.Locale
 
@@ -24,8 +25,24 @@ internal object AlternativeTitles {
     private val MARKDOWN_ESCAPE = Regex("""\\([\\`*_{}\[\]()#+\-.!|~<>])""")
     private val NOT_LETTER_OR_DIGIT = Regex("""[^\p{L}\p{N}]+""")
 
-    /** Upper bound so a malformed description cannot turn into hundreds of comparisons. */
-    private const val MAX_TITLES = 30
+    /**
+     * Upper bound so a malformed description cannot turn into hundreds of comparisons. The
+     * largest real block in the user's library has 37 names, and the official English title can
+     * be the last one ("My Dress-Up Darling" is 37th for Sono Bisque Doll), so keep headroom.
+     */
+    private const val MAX_TITLES = 50
+
+    private val COMBINING_MARK = Regex("""\p{Mn}+""")
+    private val normalizedLevenshtein = NormalizedLevenshtein()
+
+    /** Words that say nothing about which series a title is. */
+    private val FILLER_WORDS = setOf(
+        "the", "and", "for", "with", "from", "into", "that", "this", "are", "was", "its", "who", "but", "not",
+        "you", "your", "her", "his", "she", "him", "they", "their", "our", "all", "one", "out", "off",
+    )
+
+    /** Two words count as the same when at least this similar (Shoujo/Shōjo, Colosseum/Coliseum). */
+    private const val SAME_WORD = 0.6
 
     /** Shorter names ("Oni", "Mob") are too generic to identify a series on their own. */
     private const val MIN_NAME_LENGTH = 4
@@ -64,6 +81,30 @@ internal object AlternativeTitles {
         val known = ours.map(::normalize).filter { it.length >= MIN_NAME_LENGTH }.toSet()
         return theirs.any { normalize(it) in known }
     }
+
+    /**
+     * Whether every distinctive word of [a] has a counterpart in [b] and the other way round.
+     * Title similarity alone is fooled by short formulaic names: "Tales of Nishino" vs "Tales of
+     * Destiny" scores 0.75 although the one word that matters differs, and a doujinshi title
+     * ("Sono Bisque Doll wa Koi o Suru dj - Love") contains the whole original title plus a few
+     * words. Filler words and words under 3 letters are ignored; accents are folded.
+     */
+    fun sameWords(a: String, b: String): Boolean {
+        val wordsA = words(a)
+        val wordsB = words(b)
+        if (wordsA.isEmpty() || wordsB.isEmpty()) return true
+        return covers(wordsA, wordsB) && covers(wordsB, wordsA)
+    }
+
+    private fun words(title: String): List<String> =
+        Normalizer.normalize(Normalizer.normalize(title, Normalizer.Form.NFKC), Normalizer.Form.NFD)
+            .replace(COMBINING_MARK, "")
+            .lowercase(Locale.ROOT)
+            .split(NOT_LETTER_OR_DIGIT)
+            .filter { it.length >= 3 && it !in FILLER_WORDS }
+
+    private fun covers(words: List<String>, others: List<String>) =
+        words.all { word -> others.any { normalizedLevenshtein.similarity(word, it) >= SAME_WORD } }
 
     /**
      * Alternative titles worth searching for when the main title finds nothing: ones that differ

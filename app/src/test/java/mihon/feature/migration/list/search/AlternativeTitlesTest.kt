@@ -44,10 +44,10 @@ class AlternativeTitlesTest {
 
     @Test
     fun `duplicates and single characters are dropped, and the list is capped`() {
-        val many = (1..50).joinToString("\n") { "Title $it" }
+        val many = (1..80).joinToString("\n") { "Title $it" }
         AlternativeTitles.fromDescription("Alternative Titles:\n• A\n• Same\n• Same\n$many").let {
             it.first() shouldBe "Same"
-            it.size shouldBe 30
+            it.size shouldBe 50
         }
     }
 
@@ -175,5 +175,37 @@ class AlternativeTitlesTest {
             it.search("Some Title Here", listOf("Another Name Entirely")) shouldBe null
             it.lookups.sorted() shouldBe results
         }
+    }
+
+    // --- distinctive words (user's r10833 run: Nishino -> Tales of Destiny on Kagane) ---
+
+    @Test
+    fun `a formulaic title with a different key word is not a strong match`() = runBlocking<Unit> {
+        AlternativeTitles.sameWords("Tales of Nishino", "Tales of Destiny") shouldBe false
+        Migration({ listOf("Tales of Destiny") }, mapOf("Tales of Destiny" to emptyList()))
+            .search(
+                "Nishino ~ The Boy at the Bottom of the School Caste and Also at the Top of the Underground",
+                listOf("Tales of Nishino", "西野 ～学内カースト最下位にして異能世界最強の少年～"),
+            ) shouldBe null
+    }
+
+    @Test
+    fun `a doujinshi of the series is not the series`() {
+        AlternativeTitles.sameWords("Sono Bisque Doll wa Koi o suru", "Sono Bisque Doll wa Koi o Suru dj - Love") shouldBe false
+    }
+
+    @Test
+    fun `small spelling differences and filler words still count as the same words`() {
+        AlternativeTitles.sameWords("Shindere Shoujo to Kodoku na Shinigami", "Shindere Shōjo to Kodoku na Shinigami") shouldBe true
+        AlternativeTitles.sameWords("The Dungeon Seeker", "Dungeon Seeker") shouldBe true
+        AlternativeTitles.sameWords("Reincarnation Colosseum", "Reincarnation Coliseum") shouldBe true
+    }
+
+    @Test
+    fun `a candidate titled exactly as one of the names wins over higher scoring look-alikes`() = runBlocking<Unit> {
+        val results = listOf("Sono Bisque Doll wa Koi o Suru dj - Love", "Sono Bisque Doll wa Koi o Suru dj - Dressing in Love", "My Dress-Up Darling")
+        val engine = Migration({ results }, emptyMap())
+        engine.search("Sono Bisque Doll wa Koi o suru", listOf("Kisekoi", "My Dress-Up Darling")) shouldBe "My Dress-Up Darling"
+        engine.lookups shouldBe emptyList()
     }
 }

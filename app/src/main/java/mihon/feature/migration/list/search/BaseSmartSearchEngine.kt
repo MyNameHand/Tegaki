@@ -64,7 +64,9 @@ abstract class BaseSmartSearchEngine<T>(
      * similarity alone unless it is strong, and has no "a lone result is always right" shortcut —
      * measured on a real library against Atsumaru, those two let ~6% of entries migrate to a
      * different series. A candidate is accepted when:
-     * - its title scores at least [STRONG_MATCH] against one of the entry's titles, or
+     * - its title scores at least [STRONG_MATCH] against one of the entry's titles **and** has the
+     *   same distinctive words ([AlternativeTitles.sameWords]), or
+     * - its title is exactly one of the entry's names, or
      * - it lists a name the entry also lists ([AlternativeTitles.sharesName]), checked on the
      *   candidate's details page via [namesAction] for the best [MAX_NAME_CHECKS] candidates.
      *
@@ -81,21 +83,36 @@ abstract class BaseSmartSearchEngine<T>(
         val known = listOf(title) + alternativeTitles
         val checked = mutableSetOf<Any>()
 
-        val first = if (deep) {
+        // Strong: close in spelling to one of the entry's titles AND made of the same distinctive words.
+        val (first, strong) = if (deep) {
             val cleanedKnown = known.map(::cleanDeepSearchTitle)
+            val strong = { result: T ->
+                val cleaned = cleanDeepSearchTitle(getTitle(result))
+                cleanedKnown.any { k ->
+                    normalizedLevenshtein.similarity(k, cleaned) >= STRONG_MATCH && AlternativeTitles.sameWords(k, cleaned)
+                }
+            }
             candidates(searchAction, getDeepSearchQueries(cleanDeepSearchTitle(title))) {
                 val cleaned = cleanDeepSearchTitle(getTitle(it))
                 cleanedKnown.maxOf { k -> normalizedLevenshtein.similarity(k, cleaned) }
-            }
+            } to strong
         } else {
-            candidates(searchAction, listOf(title)) { bestSimilarity(known, getTitle(it)) }
+            candidates(searchAction, listOf(title)) { bestSimilarity(known, getTitle(it)) } to strongMatch(known)
         }
-        verify(first, known, checked, namesAction)?.let { return it }
+        verify(first, known, checked, namesAction, strong)?.let { return it }
 
         val retries = AlternativeTitles.retryQueries(title, alternativeTitles)
         if (retries.isEmpty()) return null
         val more = candidates(searchAction, retries) { bestSimilarity(known, getTitle(it)) }
-        return verify(more, known, checked, namesAction)
+        return verify(more, known, checked, namesAction, strongMatch(known))
+    }
+
+    private fun strongMatch(known: List<String>): (T) -> Boolean = { result ->
+        val candidate = getTitle(result).lowercase(Locale.ROOT)
+        known.any { k ->
+            val lower = k.lowercase(Locale.ROOT)
+            normalizedLevenshtein.similarity(lower, candidate) >= STRONG_MATCH && AlternativeTitles.sameWords(lower, candidate)
+        }
     }
 
     /** Every result of [queries], best score first, each once. Failed queries count as no results. */
@@ -127,9 +144,11 @@ abstract class BaseSmartSearchEngine<T>(
         known: List<String>,
         checked: MutableSet<Any>,
         namesAction: NamesAction<T>,
+        strong: (T) -> Boolean,
     ): T? {
-        val best = candidates.firstOrNull() ?: return null
-        if (best.distance >= STRONG_MATCH) return best.entry
+        // Best first: a strong title match, or a candidate titled exactly as one of the entry's names.
+        candidates.firstOrNull { strong(it.entry) || AlternativeTitles.sharesName(known, listOf(getTitle(it.entry))) }
+            ?.let { return it.entry }
         // A candidate already looked up for an earlier query is not fetched again.
         for (candidate in candidates.filter { getKey(it.entry) !in checked }.take(MAX_NAME_CHECKS)) {
             checked += getKey(candidate.entry)
