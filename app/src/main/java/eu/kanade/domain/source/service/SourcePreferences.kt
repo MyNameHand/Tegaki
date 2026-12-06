@@ -97,6 +97,9 @@ class SourcePreferences(
 
     fun migrationSpreadAcrossSources() = preferenceStore.getBoolean("migration_spread_across_sources", false)
 
+    /** Tegaki: while migrating, give each entry the best cover found (see CoverPicker). */
+    fun migrationPickBestCover() = preferenceStore.getBoolean("migration_pick_best_cover", true)
+
     // KMK -->
     fun migrationSmartSearchSingleEntry() = preferenceStore.getBoolean("migration_smart_search_single_entry", false)
 

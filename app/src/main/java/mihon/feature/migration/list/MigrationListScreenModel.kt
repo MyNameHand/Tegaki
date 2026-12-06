@@ -3,7 +3,9 @@ package mihon.feature.migration.list
 import androidx.annotation.FloatRange
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.data.coil.CoverUrls
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import exh.source.MERGED_SOURCE_ID
@@ -23,11 +25,16 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import logcat.LogPriority
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.feature.migration.list.cover.CoverChoice
+import mihon.feature.migration.list.cover.CoverFinder
+import mihon.feature.migration.list.cover.CoverOrigin
+import mihon.feature.migration.list.cover.CoverPicker
 import mihon.feature.migration.list.models.MigratingManga
 import mihon.feature.migration.list.models.MigratingManga.SearchResult
 import mihon.feature.migration.list.search.AlternativeTitles
@@ -36,9 +43,12 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.manga.interactor.GetCustomMangaInfo
 import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.manga.interactor.SetCustomMangaInfo
+import tachiyomi.domain.manga.model.CustomMangaInfo
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
@@ -58,6 +68,10 @@ class MigrationListScreenModel(
     private val migrateManga: MigrateMangaUseCase = Injekt.get(),
     private val updateMangaFromRemote: UpdateMangaFromRemote = Injekt.get(),
     private val getFavorites: GetFavorites = Injekt.get(),
+    // KMK -->
+    private val getCustomMangaInfo: GetCustomMangaInfo = Injekt.get(),
+    private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
+    // KMK <--
 ) : StateScreenModel<MigrationListScreenModel.State>(State()) {
 
     private val smartSearchEngine = SmartSourceSearchEngine(extraSearchQuery)
@@ -77,6 +91,14 @@ class MigrationListScreenModel(
     // KMK <--
     private var spreadAcrossSources = preferences.migrationSpreadAcrossSources().get()
 
+    // KMK -->
+    private var pickBestCover = preferences.migrationPickBestCover().get()
+    private val coverFinder by lazy { CoverFinder() }
+
+    /** Entries whose covers are being fetched at once; each fetches up to five images. */
+    private val coverSemaphore = Semaphore(3)
+    // KMK <--
+
     private val navigateBackChannel = Channel<Unit>()
     val navigateBackEvent = navigateBackChannel.receiveAsFlow()
 
@@ -84,6 +106,9 @@ class MigrationListScreenModel(
 
     init {
         screenModelScope.launchIO {
+            // KMK -->
+            coverFinder.clearPreviews()
+            // KMK <--
             val manga = mangaIds
                 .map {
                     async {
@@ -177,6 +202,10 @@ class MigrationListScreenModel(
             if (manga.searchResult.value != SearchResult.Searching) continue
             if (!manga.migrationScope.isActive) continue
 
+            // KMK -->
+            // Every up-to-date match, whose covers are candidates too
+            var upToDateMatches = emptyList<Manga>()
+            // KMK <--
             val pick = try {
                 // KMK -->
                 manga.searchingJob = manga.migrationScope.async {
@@ -198,6 +227,7 @@ class MigrationListScreenModel(
                     // closest of those is only offered.
                     fun split(all: List<Pair<Manga, ChapterInfo>>, choose: (List<Pair<Manga, ChapterInfo>>) -> Pair<Manga, ChapterInfo>?) =
                         all.partition { !isBehind(it) }.let { (upToDate, behind) ->
+                            upToDateMatches = upToDate.map { it.first }
                             MigrationTargetPicker.Pick(choose(upToDate), behind.maxWithOrNull(closer))
                         }
                     when {
@@ -242,6 +272,9 @@ class MigrationListScreenModel(
                 shown != null -> shown.first.toBehindSearchResult(currentLatest = mustReach)
                 else -> SearchResult.NotFound
             }
+            // KMK -->
+            if (result != null) findCover(manga, result.first, upToDateMatches)
+            // KMK <--
 
             if (shown == null && hideUnmatched) {
                 removeManga(manga)
@@ -331,6 +364,9 @@ class MigrationListScreenModel(
                 latestChapter = behind.latestChapter,
                 source = behind.source,
             )
+            // KMK -->
+            findCover(item, behind.manga, emptyList())
+            // KMK <--
             updateMigrationProgress()
         }
     }
@@ -371,6 +407,9 @@ class MigrationListScreenModel(
             }
 
             migratingManga.searchResult.value = result.toSuccessSearchResult()
+            // KMK -->
+            findCover(migratingManga, result, emptyList())
+            // KMK <--
             updateMigrationProgress()
         }
     }
@@ -407,6 +446,10 @@ class MigrationListScreenModel(
                                 throttleFunc = throttleManager::throttle,
                                 // SY <--
                             )
+                            // KMK -->
+                            manga.coverJob?.join()
+                            applyCover(manga, target)
+                            // KMK <--
                         }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
@@ -439,6 +482,10 @@ class MigrationListScreenModel(
             val manga = items.find { it.manga.id == mangaId } ?: return@launchIO
             val target = (manga.searchResult.value as? SearchResult.Success)?.manga ?: return@launchIO
             migrateManga(current = manga.manga, target = target, replace = replace)
+            // KMK -->
+            manga.coverJob?.join()
+            applyCover(manga, target)
+            // KMK <--
 
             removeManga(mangaId)
         }
@@ -467,6 +514,9 @@ class MigrationListScreenModel(
     }
 
     private fun removeManga(item: MigratingManga) {
+        // KMK -->
+        item.coverJob?.cancel()
+        // KMK <--
         mutableState.update { it.copy(items = items.toPersistentList().remove(item)) }
     }
 
@@ -475,6 +525,9 @@ class MigrationListScreenModel(
         items.forEach {
             it.migrationScope.cancel()
         }
+        // KMK -->
+        launchIO { coverFinder.clearPreviews() }
+        // KMK <--
     }
 
     fun showMigrateDialog(copy: Boolean) {
@@ -514,6 +567,92 @@ class MigrationListScreenModel(
         prioritizeByChapters = preferences.migrationPrioritizeByChapters().get()
         deepSearchMode = preferences.migrationDeepSearchMode().get()
         spreadAcrossSources = preferences.migrationSpreadAcrossSources().get()
+        pickBestCover = preferences.migrationPickBestCover().get()
+    }
+
+    /**
+     * Tegaki: looks for the best cover for [item] moving to [target]: the entry's own cover, those
+     * of [target] and the other up-to-date [matches], and MangaDex's (see [CoverPicker]). The entry
+     * keeps a cover the user set on it, so none is looked for then.
+     */
+    private fun findCover(item: MigratingManga, target: Manga, matches: List<Manga>) {
+        item.coverJob?.cancel()
+        item.cover.value = null
+        if (!pickBestCover || hasOwnCover(item.manga)) return
+        item.cover.value = CoverChoice(searching = true)
+        item.coverJob = item.migrationScope.launch {
+            coverSemaphore.withPermit {
+                val current = item.manga
+                // The target's details (and cover) are fetched just before; read them back
+                val others = (listOf(target) + matches).distinctBy { it.id }.map { getManga.await(it.id) ?: it }
+                val requests = buildList {
+                    current.ogThumbnailUrl?.let { add(Triple(it, current.source, CoverOrigin.CURRENT) to item.source) }
+                    others.forEach { m ->
+                        m.ogThumbnailUrl?.let {
+                            add(Triple(it, m.source, CoverOrigin.MATCH) to sourceManager.getOrStub(m.source).getNameForMangaInfo())
+                        }
+                    }
+                }
+                val names = listOf(current.ogTitle) + AlternativeTitles.fromDescription(current.ogDescription)
+                val mangaDex = async {
+                    coverFinder.mangaDexCover(names)?.let { coverFinder.measure(it, null, CoverOrigin.MANGADEX, MANGADEX) }
+                }
+                val found = (
+                    requests.map { (request, label) ->
+                        async { coverFinder.measure(request.first, request.second, request.third, label) }
+                    } + mangaDex
+                    )
+                    .awaitAll()
+                    .filterNotNull()
+                    .distinctBy { it.measure.url }
+                val best = CoverPicker.pick(found.map { it.measure })
+                item.cover.value = CoverChoice(candidates = found, picked = found.firstOrNull { it.measure == best })
+            }
+        }
+    }
+
+    private fun hasOwnCover(manga: Manga) = manga.hasCustomCover() || manga.thumbnailUrl != manga.ogThumbnailUrl
+
+    /** The cover chooser: use [url], one of the candidates found for [mangaId]. */
+    fun chooseCover(mangaId: Long, url: String) {
+        val item = items.find { it.manga.id == mangaId } ?: return
+        val choice = item.cover.value ?: return
+        val found = choice.candidates.firstOrNull { it.measure.url == url } ?: return
+        item.cover.value = choice.copy(picked = found, byUser = true)
+    }
+
+    fun openCoverChooser(mangaId: Long) {
+        mutableState.update { it.copy(dialog = Dialog.ChooseCover(mangaId)) }
+    }
+
+    /**
+     * After migrating [item] to [target]: gives [target] the picked cover as its cover link, which
+     * backups and sync carry. A cover link the user set on the entry moves with it instead. Nothing
+     * is set when the pick is [target]'s own cover; the cover loader already fetches it at full size.
+     */
+    private fun applyCover(item: MigratingManga, target: Manga) {
+        val current = item.manga
+        val url = if (current.thumbnailUrl != current.ogThumbnailUrl && !current.hasCustomCover()) {
+            current.thumbnailUrl
+        } else {
+            item.cover.value?.picked?.measure?.url?.takeUnless { url ->
+                val own = target.ogThumbnailUrl ?: return@takeUnless false
+                url == own || url in CoverUrls.fullSize(own)
+            }
+        } ?: return
+        val existing = getCustomMangaInfo.get(target.id)
+        setCustomMangaInfo.set(
+            CustomMangaInfo(
+                id = target.id,
+                title = existing?.title,
+                author = existing?.author,
+                artist = existing?.artist,
+                thumbnailUrl = url,
+                description = existing?.description,
+                genre = existing?.genre,
+                status = existing?.status,
+            ),
+        )
     }
     // KMK <--
 
@@ -530,8 +669,15 @@ class MigrationListScreenModel(
 
         // KMK -->
         data object Options : Dialog
+        data class ChooseCover(val mangaId: Long) : Dialog
         // KMK <--
     }
+
+    // KMK -->
+    private companion object {
+        const val MANGADEX = "MangaDex"
+    }
+    // KMK <--
 
     data class State(
         val items: ImmutableList<MigratingManga> = persistentListOf(),

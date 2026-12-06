@@ -3,10 +3,12 @@ package mihon.feature.migration.list.models
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import mihon.feature.migration.list.MigrationListScreenModel.ChapterInfo
 import mihon.feature.migration.list.MigrationTargetPicker.Pick
+import mihon.feature.migration.list.cover.CoverChoice
 import tachiyomi.domain.manga.model.Manga
 import kotlin.coroutines.CoroutineContext
 
@@ -26,6 +28,12 @@ class MigratingManga(
     // KMK <--
 
     val searchResult = MutableStateFlow<SearchResult>(SearchResult.Searching)
+
+    // KMK -->
+    /** Tegaki: the best cover found for the match, null while not looked for (or turned off). */
+    val cover = MutableStateFlow<CoverChoice?>(null)
+    var coverJob: Job? = null
+    // KMK <--
 
     sealed interface SearchResult {
         data object Searching : SearchResult

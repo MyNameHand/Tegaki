@@ -22,6 +22,7 @@ import mihon.feature.migration.config.MigrationConfigScreenSheet
 import mihon.feature.migration.list.components.MigrationExitDialog
 import mihon.feature.migration.list.components.MigrationMangaDialog
 import mihon.feature.migration.list.components.MigrationProgressDialog
+import mihon.feature.migration.list.cover.CoverChooserDialog
 import mihon.feature.migration.list.models.MigratingManga
 import tachiyomi.i18n.MR
 
@@ -123,6 +124,9 @@ class MigrationListScreen(
             openOptionsDialog = screenModel::openOptionsDialog,
             // KMK <--
             onUseAnyway = screenModel::useBehindMatch,
+            // KMK -->
+            onChooseCover = screenModel::openCoverChooser,
+            // KMK <--
         )
 
         when (val dialog = state.dialog) {
@@ -164,6 +168,19 @@ class MigrationListScreen(
                     },
                     fullSettings = false,
                 )
+            }
+            is MigrationListScreenModel.Dialog.ChooseCover -> {
+                val item = state.items.find { it.manga.id == dialog.mangaId }
+                val choice = item?.cover?.collectAsState()?.value
+                if (choice == null) {
+                    screenModel.dismissDialog()
+                } else {
+                    CoverChooserDialog(
+                        choice = choice,
+                        onChoose = { screenModel.chooseCover(dialog.mangaId, it) },
+                        onDismissRequest = screenModel::dismissDialog,
+                    )
+                }
             }
             // KMK <--
             null -> Unit

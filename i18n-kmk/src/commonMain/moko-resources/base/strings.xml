@@ -197,6 +197,20 @@
     <string name="migrationListScreen_behindText">Behind your copy (ch %1$s)</string>
     <string name="migrationListScreen_missingExtraText">Missing ch %1$s</string>
     <string name="migrationListScreen_useAnywayActionLabel">Use anyway</string>
+    <string name="migrationConfigScreen_pickBestCoverTitle">Pick the best cover</string>
+    <string name="migrationConfigScreen_pickBestCoverSubtitle">Compare the entry\'s cover with those of every match and MangaDex, and use the sharpest real cover. Downloads a few images per entry</string>
+    <string name="migrationListScreen_coverFromText">Cover: %1$s</string>
+    <string name="migrationListScreen_findingCoverText">Finding the best cover…</string>
+    <string name="migrationListScreen_chooseCoverActionLabel">Choose cover</string>
+    <string name="coverChooser_title">Choose cover</string>
+    <string name="coverChooser_current">Current cover</string>
+    <string name="coverChooser_size">%1$d×%2$d</string>
+    <string name="coverChooser_detail">%1$d px of real detail</string>
+    <string name="coverChooser_jpeg">JPEG quality %1$d</string>
+    <string name="coverChooser_flag_blackAndWhite">Black and white</string>
+    <string name="coverChooser_flag_notCoverShaped">Not cover-shaped</string>
+    <string name="coverChooser_flag_enlarged">Enlarged</string>
+    <string name="coverChooser_flag_compressed">Heavily compressed</string>
     <!-- Misc -->
     <string name="job_failed_schedule_update_check">Failed to schedule automatic library update: %s</string>
     <string name="job_failed_schedule_backup_check">Failed to schedule automatic backup: %s</string>

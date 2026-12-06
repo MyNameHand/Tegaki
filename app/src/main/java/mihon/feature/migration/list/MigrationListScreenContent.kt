@@ -58,6 +58,8 @@ import eu.kanade.presentation.util.rememberResourceBitmapPainter
 import eu.kanade.tachiyomi.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import mihon.feature.migration.list.cover.CoverChoice
+import mihon.feature.migration.list.cover.coverLabel
 import mihon.feature.migration.list.models.MigratingManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
@@ -87,6 +89,9 @@ fun MigrationListScreenContent(
     openOptionsDialog: () -> Unit,
     // KMK <--
     onUseAnyway: (Long) -> Unit,
+    // KMK -->
+    onChooseCover: (Long) -> Unit,
+    // KMK <--
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -158,6 +163,9 @@ fun MigrationListScreenContent(
                     )
 
                     val result by item.searchResult.collectAsState()
+                    // KMK -->
+                    val cover by item.cover.collectAsState()
+                    // KMK <--
                     MigrationListItemResult(
                         modifier = Modifier
                             .weight(1f)
@@ -165,6 +173,9 @@ fun MigrationListScreenContent(
                             .fillMaxHeight(),
                         result = result,
                         onItemClick = onItemClick,
+                        // KMK -->
+                        cover = cover,
+                        // KMK <--
                     )
 
                     MigrationListItemAction(
@@ -178,6 +189,10 @@ fun MigrationListScreenContent(
                         onCancel = { onCancel(item.manga.id) },
                         // KMK <--
                         onUseAnyway = { onUseAnyway(item.manga.id) },
+                        // KMK -->
+                        canChooseCover = (cover?.candidates?.size ?: 0) >= 2,
+                        onChooseCover = { onChooseCover(item.manga.id) },
+                        // KMK <--
                     )
                 }
             }
@@ -195,6 +210,12 @@ fun MigrationListItem(
     onClick: () -> Unit,
     /** An extra line under the latest chapter, e.g. why a match is not used. */
     note: String? = null,
+    // KMK -->
+    /** Shown instead of the entry's own cover: the cover picked for it. */
+    coverData: Any? = null,
+    /** A line about the cover, e.g. where the picked one comes from. */
+    coverNote: String? = null,
+    // KMK <--
 ) {
     Column(
         modifier = modifier
@@ -211,7 +232,7 @@ fun MigrationListItem(
         ) {
             MangaCover.Book(
                 modifier = Modifier.fillMaxWidth(),
-                data = manga,
+                data = /* KMK --> */ coverData ?: /* KMK <-- */ manga,
             )
             Box(
                 modifier = Modifier
@@ -272,6 +293,17 @@ fun MigrationListItem(
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            // KMK -->
+            if (coverNote != null) {
+                Text(
+                    text = coverNote,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            // KMK <--
         }
     }
 }
@@ -281,6 +313,9 @@ fun MigrationListItemResult(
     modifier: Modifier,
     result: MigratingManga.SearchResult,
     onItemClick: (Manga) -> Unit,
+    // KMK -->
+    cover: CoverChoice? = null,
+    // KMK <--
 ) {
     Box(modifier.height(IntrinsicSize.Min)) {
         when (result) {
@@ -329,6 +364,14 @@ fun MigrationListItemResult(
                     note = result.missingExtra?.let {
                         stringResource(KMR.strings.migrationListScreen_missingExtraText, formatChapterNumber(it))
                     },
+                    // KMK -->
+                    coverData = cover?.picked?.preview,
+                    coverNote = when {
+                        cover == null -> null
+                        cover.searching -> stringResource(KMR.strings.migrationListScreen_findingCoverText)
+                        else -> cover.picked?.let { stringResource(KMR.strings.migrationListScreen_coverFromText, coverLabel(it.measure)) }
+                    },
+                    // KMK <--
                 )
             }
             is MigratingManga.SearchResult.Behind -> {
@@ -362,6 +405,10 @@ private fun MigrationListItemAction(
     onCancel: () -> Unit,
     // KMK <--
     onUseAnyway: () -> Unit,
+    // KMK -->
+    canChooseCover: Boolean,
+    onChooseCover: () -> Unit,
+    // KMK <--
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val closeMenu = { menuExpanded = false }
@@ -416,6 +463,17 @@ private fun MigrationListItemAction(
                         },
                     )
                     if (result is MigratingManga.SearchResult.Success) {
+                        // KMK -->
+                        if (canChooseCover) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(KMR.strings.migrationListScreen_chooseCoverActionLabel)) },
+                                onClick = {
+                                    closeMenu()
+                                    onChooseCover()
+                                },
+                            )
+                        }
+                        // KMK <--
                         DropdownMenuItem(
                             text = { Text(stringResource(MR.strings.migrationListScreen_migrateNowActionLabel)) },
                             onClick = {

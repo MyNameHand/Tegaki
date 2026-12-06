@@ -211,8 +211,21 @@ class MangaCoverFetcher(
     }
 
     private suspend fun executeNetworkRequest(): Response {
-        val client = sourceLazy.value?.client ?: callFactoryLazy.value
-        val response = client.newCall(newRequest()).await()
+        // KMK -->
+        // Tegaki: the full-size original first where the source stores a reduced copy
+        for (fullSize in CoverUrls.fullSize(url!!)) {
+            val response = try {
+                newCall(fullSize).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                continue
+            }
+            if (response.isSuccessful && response.body.contentType()?.type == "image") return response
+            response.close()
+        }
+        val response = newCall(url).await()
+        // KMK <--
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
             response.close()
             throw IOException(response.message)
@@ -220,9 +233,27 @@ class MangaCoverFetcher(
         return response
     }
 
-    private fun newRequest(): Request {
+    // KMK -->
+    private fun newCall(target: String): Call {
+        // MangaDex sends browser User-Agents to a bot challenge, so its covers go out under the
+        // app's own name, whichever source the entry is on (a cover picked while migrating).
+        if (CoverUrls.needsAppUserAgent(target)) {
+            return callFactoryLazy.value.newCall(
+                newRequest(target).newBuilder()
+                    .header("User-Agent", CoverUrls.APP_USER_AGENT)
+                    .removeHeader("Referer")
+                    .removeHeader("Origin")
+                    .build(),
+            )
+        }
+        val client = sourceLazy.value?.client ?: callFactoryLazy.value
+        return client.newCall(newRequest(target))
+    }
+    // KMK <--
+
+    private fun newRequest(/* KMK --> */ target: String /* KMK <-- */): Request {
         val request = Request.Builder().apply {
-            url(url!!)
+            url(/* KMK --> */ target /* KMK <-- */)
 
             val sourceHeaders = sourceLazy.value?.headers
             if (sourceHeaders != null) {
