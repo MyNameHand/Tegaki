@@ -55,6 +55,7 @@ import androidx.core.transition.doOnEnd
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isGone
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -898,15 +899,23 @@ class ReaderActivity : BaseActivity() {
         val currentChapter = viewModel.state.value.currentChapter
         if (doublePages) {
             // If we're moving from singe to double, we want the current page to be the first page
-            val currentPage = viewModel.state.value.currentPage
-            viewer.config.shiftDoublePage = (
-                currentPage + (currentChapter?.pages?.take(currentPage)?.count { it.fullPage || it.isolatedPage } ?: 0)
-                ) % 2 != 0
+            // KMK --> currentPage counts from 1, the page index from 0
+            startSpreadAt(viewer, currentChapter, viewModel.state.value.currentPage - 1)
+            // KMK <--
         }
         viewModel.state.value.viewerChapters?.let {
             viewer.setChaptersInternal(it)
         }
     }
+
+    // KMK -->
+    /** Tegaki: shifts the double-page pairing so page [pageIndex] of [chapter] starts its spread. */
+    private fun startSpreadAt(viewer: PagerViewer, chapter: ReaderChapter?, pageIndex: Int) {
+        val index = pageIndex.coerceAtLeast(0)
+        val soloBefore = chapter?.pages?.take(index)?.count { it.fullPage || it.isolatedPage } ?: 0
+        viewer.config.shiftDoublePage = (index + soloBefore) % 2 != 0
+    }
+    // KMK <--
 
     private fun setDoublePageMode(viewer: PagerViewer) {
         // A paired holder renders only its first page in split mode, dropping the sibling.
@@ -1074,6 +1083,7 @@ class ReaderActivity : BaseActivity() {
         binding.readerContainer.removeView(loadingIndicator)
         // SY -->
         val state = viewModel.state.value
+        val pagerViewer = state.viewer as? PagerViewer
         if (state.indexChapterToShift != null && state.indexPageToShift != null) {
             viewerChapters.currChapter.pages?.find {
                 it.index == state.indexPageToShift && it.chapter.chapter.id == state.indexChapterToShift
@@ -1082,15 +1092,16 @@ class ReaderActivity : BaseActivity() {
             }
             viewModel.setIndexChapterToShift(null)
             viewModel.setIndexPageToShift(null)
-        } else if (state.lastShiftDoubleState != null) {
+        } else if (
+            state.lastShiftDoubleState != null ||
+            // KMK --> Tegaki: the reader is recreated when a foldable folds or unfolds. Open the
+            // spread at the page being read, whatever the pages before it (wide pages each take a
+            // spread of their own, so the default pairing can put it second)
+            (pagerViewer?.config?.doublePages == true && pagerViewer.pager.isGone)
+            // KMK <--
+        ) {
             val currentChapter = viewerChapters.currChapter
-            (viewModel.state.value.viewer as? PagerViewer)?.config?.shiftDoublePage = (
-                currentChapter.requestedPage +
-                    (
-                        currentChapter.pages?.take(currentChapter.requestedPage)
-                            ?.count { it.fullPage || it.isolatedPage } ?: 0
-                        )
-                ) % 2 != 0
+            pagerViewer?.let { startSpreadAt(it, currentChapter, currentChapter.requestedPage) }
         }
         // SY <--
 
