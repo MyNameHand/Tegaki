@@ -589,7 +589,7 @@ class MigrationListScreenModel(
     }
 
     private fun applyCover(item: MigratingManga, target: Manga) {
-        bestCover.apply(item.manga, target, item.cover.value?.picked?.measure?.url)
+        bestCover.apply(item.manga, target, item.cover.value)
     }
     // KMK <--
 

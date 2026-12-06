@@ -276,7 +276,7 @@ private class MigrateDialogScreenModel(
             migrateManga(current, target, replace, /* KMK --> */ state.selectedFlags /* KMK <-- */)
             // KMK -->
             coverJob?.join()
-            bestCover.apply(current, target, this.state.value.cover?.picked?.measure?.url)
+            bestCover.apply(current, target, this.state.value.cover)
             // KMK <--
             mutableState.update { it.copy(isMigrating = false, isMigrated = true) }
             // KMK -->
