@@ -212,8 +212,10 @@ class MangaCoverFetcher(
 
     private suspend fun executeNetworkRequest(): Response {
         // KMK -->
+        val link = link!!
+        val address = link.address
         // Tegaki: the full-size original first where the source stores a reduced copy
-        for (fullSize in CoverUrls.fullSize(url!!)) {
+        for (fullSize in CoverUrls.fullSize(address)) {
             val response = try {
                 newCall(fullSize).await()
             } catch (e: CancellationException) {
@@ -224,7 +226,22 @@ class MangaCoverFetcher(
             if (response.isSuccessful && response.body.contentType()?.type == "image") return response
             response.close()
         }
-        val response = newCall(url).await()
+        var response = newCall(address).await()
+        // A cover link from another site, set before links noted their source, may be refused with the
+        // entry's source's browser headers (Atsumaru's CDN refuses cross-site image fetches); ask once
+        // more without them. Costs a request only when the cover failed anyway.
+        if (!response.isSuccessful && link.sourceId == null && fetchSource != null) {
+            val plain = try {
+                callFactoryLazy.value.newCall(newRequest(address, withSourceHeaders = false)).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (plain != null) {
+                if (plain.isSuccessful) response.close().also { response = plain } else plain.close()
+            }
+        }
         // KMK <--
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
             response.close()
@@ -246,16 +263,27 @@ class MangaCoverFetcher(
                     .build(),
             )
         }
-        val client = sourceLazy.value?.client ?: callFactoryLazy.value
+        val client = fetchSource?.client ?: callFactoryLazy.value
         return client.newCall(newRequest(target))
+    }
+
+    private val link by lazy { url?.let(CoverUrls::parse) }
+
+    /** The source whose client fetched the cover when it was picked, else the entry's. */
+    private val fetchSource: HttpSource? by lazy {
+        link?.sourceId?.let { Injekt.get<SourceManager>().get(it) as? HttpSource } ?: sourceLazy.value
     }
     // KMK <--
 
-    private fun newRequest(/* KMK --> */ target: String /* KMK <-- */): Request {
+    private fun newRequest(
+        /* KMK --> */
+        target: String,
+        withSourceHeaders: Boolean = true, /* KMK <-- */
+    ): Request {
         val request = Request.Builder().apply {
             url(/* KMK --> */ target /* KMK <-- */)
 
-            val sourceHeaders = sourceLazy.value?.headers
+            val sourceHeaders = /* KMK --> */ fetchSource?.headers?.takeIf { withSourceHeaders } /* KMK <-- */
             if (sourceHeaders != null) {
                 headers(sourceHeaders)
             }

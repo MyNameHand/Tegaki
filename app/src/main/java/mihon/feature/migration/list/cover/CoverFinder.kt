@@ -49,10 +49,15 @@ class CoverFinder(
      */
     suspend fun measure(url: String, sourceId: Long?, origin: CoverOrigin, label: String): Found? = withIOContext {
         try {
-            val (usedUrl, bytes) = download(url, sourceId) ?: return@withIOContext null
+            // A link set by an earlier pick notes the source that fetched it
+            val link = CoverUrls.parse(url)
+            val fetchSource = link.sourceId ?: sourceId
+            val (usedUrl, bytes) = download(link.address, fetchSource) ?: return@withIOContext null
             val decoded = decode(bytes) ?: return@withIOContext null
             try {
-                analyse(usedUrl, origin, label, bytes, decoded)
+                analyse(usedUrl, origin, label, bytes, decoded).let {
+                    it.copy(measure = it.measure.copy(sourceId = fetchSource))
+                }
             } finally {
                 decoded.bitmap.recycle()
             }
@@ -201,6 +206,7 @@ class CoverFinder(
             } catch (_: Exception) {
                 null
             } ?: continue
+            val matches = mutableListOf<Pair<String, String>>()
             for (entry in data) {
                 val manga = entry as? JsonObject ?: continue
                 val attributes = manga["attributes"]?.jsonObject ?: continue
@@ -215,10 +221,33 @@ class CoverFinder(
                     .firstOrNull { it["type"]?.jsonPrimitive?.content == "cover_art" }
                     ?.get("attributes")?.jsonObject?.get("fileName")?.jsonPrimitive?.content
                     ?: continue
-                return@withIOContext "https://uploads.mangadex.org/covers/$id/$fileName"
+                matches += id to "https://uploads.mangadex.org/covers/$id/$fileName"
             }
+            // Spin-offs share the series' names (Seirei Gensouki: "Another Perspective" lists the
+            // main title); the series itself is the most followed
+            if (matches.isNotEmpty()) return@withIOContext mostFollowed(matches)
         }
         null
+    }
+
+    private suspend fun mostFollowed(matches: List<Pair<String, String>>): String {
+        if (matches.size == 1) return matches.single().second
+        val url = "https://api.mangadex.org/statistics/manga".toHttpUrl().newBuilder()
+            .apply { matches.forEach { addQueryParameter("manga[]", it.first) } }
+            .build()
+        val follows = try {
+            network.client.newCall(Request.Builder().url(url).header("User-Agent", CoverUrls.APP_USER_AGENT).build())
+                .await().use { if (it.isSuccessful) it.body.string() else null }
+                ?.let { json.parseToJsonElement(it).jsonObject["statistics"]?.jsonObject }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+        // Ties and a failed lookup keep MangaDex's own order
+        return matches.maxBy { (id, _) ->
+            follows?.get(id)?.jsonObject?.get("follows")?.jsonPrimitive?.content?.toLongOrNull() ?: -1L
+        }.second
     }
 
     fun clearPreviews() {

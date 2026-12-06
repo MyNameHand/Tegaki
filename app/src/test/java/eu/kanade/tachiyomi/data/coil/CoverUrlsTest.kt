@@ -45,4 +45,20 @@ class CoverUrlsTest {
         CoverUrls.needsAppUserAgent("https://cdn.atsu.moe/static/posters/a.jpg") shouldBe false
         CoverUrls.needsAppUserAgent("https://notmangadex.org/a.jpg") shouldBe false
     }
+
+    @Test
+    fun `a cover link keeps its source and chosen mark in the fragment`() {
+        val link = CoverUrls.Link("https://cdn.atsu.moe/static/posters/YsrFZggyejYbdEKZ.jpg", 123L, chosen = true)
+        link.toString() shouldBe "https://cdn.atsu.moe/static/posters/YsrFZggyejYbdEKZ.jpg#tegaki:src=123,chosen"
+        CoverUrls.parse(link.toString()) shouldBe link
+        CoverUrls.Link("https://x/a.jpg").toString() shouldBe "https://x/a.jpg"
+        CoverUrls.parse("https://x/a.jpg#tegaki:src=-5") shouldBe CoverUrls.Link("https://x/a.jpg", -5L)
+    }
+
+    @Test
+    fun `links without notes are read as they are`() {
+        CoverUrls.parse("https://x/a.jpg") shouldBe CoverUrls.Link("https://x/a.jpg")
+        CoverUrls.parse("https://x/a.jpg#page") shouldBe CoverUrls.Link("https://x/a.jpg#page")
+        CoverUrls.parse("https://x/a.jpg#tegaki-chosen") shouldBe CoverUrls.Link("https://x/a.jpg", chosen = true)
+    }
 }

@@ -32,11 +32,12 @@ class BestCover(
 
     /**
      * False when [current] has a cover the user chose: a cover file, or a link picked in the cover
-     * chooser (ends with [CHOSEN]). That cover moves with the entry instead, see [apply].
+     * chooser (see [CoverUrls.Link.chosen]). That cover moves with the entry instead, see [apply].
      * Any other cover link is an earlier pick: it is measured again with the rest and may be replaced
-     * (the user has never set links by hand, so links from before [CHOSEN] existed count as picks).
+     * (the user has never set links by hand, so links from before the mark existed count as picks).
      */
-    fun appliesTo(current: Manga) = !current.hasCustomCover() && customLink(current)?.endsWith(CHOSEN) != true
+    fun appliesTo(current: Manga) =
+        !current.hasCustomCover() && customLink(current)?.let { CoverUrls.parse(it).chosen } != true
 
     /** The cover link set on [manga] over its source's, if any. */
     private fun customLink(manga: Manga) = manga.thumbnailUrl?.takeIf { it != manga.ogThumbnailUrl }
@@ -78,21 +79,26 @@ class BestCover(
 
     /**
      * After migrating [current] to [target]: gives [target] the [choice]'s pick as its cover link,
-     * which backups and sync carry; a pick made in the chooser is marked [CHOSEN]. A cover the user
+     * which backups and sync carry. The link notes the source that fetched the pick, and whether it
+     * was chosen by hand (see [CoverUrls.Link]). A cover the user
      * chose for [current] moves with it instead, and so does an earlier pick when nothing was found.
      * Nothing is set when the pick is [target]'s own cover; the cover loader already fetches it at
      * full size.
      */
     fun apply(current: Manga, target: Manga, choice: CoverChoice?) {
         if (current.hasCustomCover()) return
-        val picked = choice?.picked?.measure?.url
+        val picked = choice?.picked?.measure
         val url = if (!appliesTo(current) || picked == null) {
             customLink(current)
         } else {
-            picked.takeUnless { url ->
+            picked.takeUnless { m ->
                 val own = target.ogThumbnailUrl ?: return@takeUnless false
-                url == own || url in CoverUrls.fullSize(own)
-            }?.let { url -> if (choice.byUser) url.substringBefore('#') + CHOSEN else url }
+                m.url == own || m.url in CoverUrls.fullSize(own)
+            }?.let { m ->
+                // The target's own client needs no note, nor MangaDex (see CoverUrls.needsAppUserAgent)
+                val source = m.sourceId?.takeIf { it != target.source }
+                CoverUrls.Link(CoverUrls.parse(m.url).address, source, chosen = choice.byUser).toString()
+            }
         } ?: return
         val existing = getCustomMangaInfo.get(target.id)
         setCustomMangaInfo.set(
@@ -111,11 +117,5 @@ class BestCover(
 
     companion object {
         const val MANGADEX = "MangaDex"
-
-        /**
-         * Marks a cover link picked by hand in the cover chooser. A URL fragment: never sent to the
-         * server, kept by backups and sync.
-         */
-        const val CHOSEN = "#tegaki-chosen"
     }
 }

@@ -27,6 +27,8 @@ data class CoverMeasure(
     val colourfulness: Double,
     val bytes: Long,
     val hash: BooleanArray,
+    /** The source whose client fetched it; null for MangaDex and links without one. */
+    val sourceId: Long? = null,
 ) {
     val flags: Set<CoverFlag> = buildSet {
         if (colourfulness < BLACK_AND_WHITE) add(CoverFlag.BLACK_AND_WHITE)
