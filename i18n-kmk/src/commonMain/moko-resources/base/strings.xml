@@ -198,7 +198,7 @@
     <string name="migrationListScreen_missingExtraText">Missing ch %1$s</string>
     <string name="migrationListScreen_useAnywayActionLabel">Use anyway</string>
     <string name="migrationConfigScreen_pickBestCoverTitle">Pick the best cover</string>
-    <string name="migrationConfigScreen_pickBestCoverSubtitle">Compare the entry\'s cover with those of every match and MangaDex, and use the sharpest real cover. Downloads a few images per entry</string>
+    <string name="migrationConfigScreen_pickBestCoverSubtitle">Use MangaDex\'s or Comick\'s cover when it\'s as sharp as the source\'s. Downloads a few images per entry</string>
     <string name="migrationListScreen_coverFromText">Cover: %1$s</string>
     <string name="migrationListScreen_findingCoverText">Finding the best cover…</string>
     <string name="migrationListScreen_chooseCoverActionLabel">Choose cover</string>
@@ -211,6 +211,14 @@
     <string name="coverChooser_flag_notCoverShaped">Not cover-shaped</string>
     <string name="coverChooser_flag_enlarged">Enlarged</string>
     <string name="coverChooser_flag_compressed">Heavily compressed</string>
+    <string name="coverChooser_nothingFound">No covers found</string>
+    <string name="action_findBestCover">Find best cover</string>
+    <string name="action_findBestCovers">Find best covers</string>
+    <string name="action_chooseCoverImage">Choose image</string>
+    <string name="bestCoverJob_started">Finding the best covers for %1$d entries</string>
+    <string name="bestCoverJob_alreadyRunning">Already finding covers</string>
+    <string name="bestCoverJob_progress">Finding best covers (%1$d/%2$d)</string>
+    <string name="bestCoverJob_done">Best covers: %1$d of %2$d entries got a new cover</string>
     <!-- Misc -->
     <string name="job_failed_schedule_update_check">Failed to schedule automatic library update: %s</string>
     <string name="job_failed_schedule_backup_check">Failed to schedule automatic backup: %s</string>

@@ -274,6 +274,9 @@ fun LibraryBottomActionMenu(
     onClickAddToMangaDex: (() -> Unit)?,
     onClickResetInfo: (() -> Unit)?,
     // SY <--
+    // KMK -->
+    onClickFindBestCovers: (() -> Unit)? = null,
+    // KMK <--
     modifier: Modifier = Modifier,
 ) {
     AnimatedVisibility(
@@ -421,6 +424,12 @@ fun LibraryBottomActionMenu(
                             DropdownMenuItem(
                                 text = { Text(stringResource(SYMR.strings.mangadex_add_to_follows)) },
                                 onClick = onClickAddToMangaDex,
+                            )
+                        }
+                        if (onClickFindBestCovers != null) {
+                            DropdownMenuItem(
+                                text = { Text(text = stringResource(KMR.strings.action_findBestCovers)) },
+                                onClick = onClickFindBestCovers,
                             )
                         }
                         if (onClickResetInfo != null) {

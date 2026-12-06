@@ -116,4 +116,39 @@ class CoverPickerTest {
         CoverPicker.pick(listOf(cover("page", colour = 3.0), cover("banner", width = 1200, height = 600)))?.label shouldBe "page"
         CoverPicker.pick(emptyList()) shouldBe null
     }
+
+    @Test
+    fun `MangaDex or Comick replaces the cover in place when about as sharp`() {
+        val inPlace = cover("weeb central", width = 400, height = 600, hash = otherPicture(6))
+        val pick = CoverPicker.pickOver(
+            listOf(
+                cover("mangadex", CoverOrigin.MANGADEX, width = 1899, height = 2700, hash = latestVolume),
+                cover("comick", CoverOrigin.COMICK, width = 1899, height = 2700, hash = latestVolume),
+            ),
+            inPlace,
+        )
+        pick?.label shouldBe "mangadex"
+    }
+
+    @Test
+    fun `a much smaller online cover does not replace a sharp one`() {
+        // Someone Stop Her!: MangaDex 270x400 against a 460 px source cover
+        val inPlace = cover("source", width = 460, height = 651)
+        val pick = CoverPicker.pickOver(
+            listOf(cover("mangadex", CoverOrigin.MANGADEX, width = 270, height = 400)),
+            inPlace,
+        )
+        pick?.label shouldBe "source"
+    }
+
+    @Test
+    fun `with nothing online the cover in place stays, and non-covers never win`() {
+        val inPlace = cover("source", width = 800, height = 1200)
+        CoverPicker.pickOver(emptyList(), inPlace)?.label shouldBe "source"
+        CoverPicker.pickOver(
+            listOf(cover("mangadex", CoverOrigin.MANGADEX, width = 980, height = 980)),
+            inPlace,
+        )?.label shouldBe "source"
+        CoverPicker.pickOver(emptyList(), null) shouldBe null
+    }
 }

@@ -12,6 +12,11 @@ enum class DownloadAction {
 enum class EditCoverAction {
     EDIT,
     DELETE,
+
+    // KMK -->
+    /** Tegaki: pick the sharpest cover from MangaDex and Comick, see BestCover. */
+    FIND_BEST,
+    // KMK <--
 }
 
 enum class MangaScreenItem {

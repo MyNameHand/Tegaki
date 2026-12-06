@@ -103,6 +103,7 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.dialog.MigrateMangaDialog
+import mihon.feature.migration.list.cover.CoverChooserDialog
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
@@ -582,6 +583,9 @@ class MangaScreen(
                             when (it) {
                                 EditCoverAction.EDIT -> getContent.launch("image/*")
                                 EditCoverAction.DELETE -> sm.deleteCustomCover(context)
+                                // KMK -->
+                                EditCoverAction.FIND_BEST -> screenModel.findBestCover()
+                                // KMK <--
                             }
                         },
                         onDismissRequest = onDismissRequest,
@@ -601,6 +605,15 @@ class MangaScreen(
                     LoadingScreen(Modifier.systemBarsPadding())
                 }
             }
+            // KMK -->
+            is MangaScreenModel.Dialog.FindCover -> {
+                CoverChooserDialog(
+                    choice = dialog.choice,
+                    onChoose = screenModel::chooseBestCover,
+                    onDismissRequest = onDismissRequest,
+                )
+            }
+            // KMK <--
             is MangaScreenModel.Dialog.SetFetchInterval -> {
                 SetIntervalDialog(
                     interval = dialog.manga.fetchInterval,

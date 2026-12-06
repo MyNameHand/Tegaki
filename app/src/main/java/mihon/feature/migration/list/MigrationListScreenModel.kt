@@ -191,10 +191,6 @@ class MigrationListScreenModel(
             if (manga.searchResult.value != SearchResult.Searching) continue
             if (!manga.migrationScope.isActive) continue
 
-            // KMK -->
-            // Every up-to-date match, whose covers are candidates too
-            var upToDateMatches = emptyList<Manga>()
-            // KMK <--
             val pick = try {
                 // KMK -->
                 manga.searchingJob = manga.migrationScope.async {
@@ -216,7 +212,6 @@ class MigrationListScreenModel(
                     // closest of those is only offered.
                     fun split(all: List<Pair<Manga, ChapterInfo>>, choose: (List<Pair<Manga, ChapterInfo>>) -> Pair<Manga, ChapterInfo>?) =
                         all.partition { !isBehind(it) }.let { (upToDate, behind) ->
-                            upToDateMatches = upToDate.map { it.first }
                             MigrationTargetPicker.Pick(choose(upToDate), behind.maxWithOrNull(closer))
                         }
                     when {
@@ -262,7 +257,7 @@ class MigrationListScreenModel(
                 else -> SearchResult.NotFound
             }
             // KMK -->
-            if (result != null) findCover(manga, result.first, upToDateMatches)
+            if (result != null) findCover(manga, result.first)
             // KMK <--
 
             if (shown == null && hideUnmatched) {
@@ -354,7 +349,7 @@ class MigrationListScreenModel(
                 source = behind.source,
             )
             // KMK -->
-            findCover(item, behind.manga, emptyList())
+            findCover(item, behind.manga)
             // KMK <--
             updateMigrationProgress()
         }
@@ -397,7 +392,7 @@ class MigrationListScreenModel(
 
             migratingManga.searchResult.value = result.toSuccessSearchResult()
             // KMK -->
-            findCover(migratingManga, result, emptyList())
+            findCover(migratingManga, result)
             // KMK <--
             updateMigrationProgress()
         }
@@ -564,14 +559,14 @@ class MigrationListScreenModel(
      * of [target] and the other up-to-date [matches], and MangaDex's (see [CoverPicker]). The entry
      * keeps a cover the user set on it, so none is looked for then.
      */
-    private fun findCover(item: MigratingManga, target: Manga, matches: List<Manga>) {
+    private fun findCover(item: MigratingManga, target: Manga) {
         item.coverJob?.cancel()
         item.cover.value = null
         if (!pickBestCover || !bestCover.appliesTo(item.manga)) return
         item.cover.value = CoverChoice(searching = true)
         item.coverJob = item.migrationScope.launch {
             coverSemaphore.withPermit {
-                item.cover.value = bestCover.find(item.manga, item.source, target, matches)
+                item.cover.value = bestCover.find(item.manga, item.source, target)
             }
         }
     }

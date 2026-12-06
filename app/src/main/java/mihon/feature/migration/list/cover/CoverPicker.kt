@@ -10,6 +10,9 @@ enum class CoverOrigin {
 
     /** MangaDex's main cover, usually the latest volume, looked up whether or not MangaDex is a target. */
     MANGADEX,
+
+    /** Comick's main cover. */
+    COMICK,
 }
 
 /** One measured cover. Widths are capped at [CoverQuality.ANALYSIS_WIDTH]. */
@@ -69,6 +72,21 @@ object CoverPicker {
 
     const val MANGADEX_DETAIL = 0.75
     const val AGREEMENT_DETAIL = 0.5
+
+    /** A cover found online replaces the one in place only with at least this share of its detail. */
+    const val REPLACE_DETAIL = 0.75
+
+    /**
+     * Tegaki: covers come from MangaDex and Comick only, whose images load anywhere and outlive any
+     * reading source. Picks among [found] (dropping non-covers); the pick replaces [inPlace], the
+     * cover the entry would otherwise show, only when about as sharp. Returns [inPlace] to keep it,
+     * or null when there is nothing to show at all.
+     */
+    fun pickOver(found: List<CoverMeasure>, inPlace: CoverMeasure?): CoverMeasure? {
+        val best = found.filterNot { it.notACover }.takeIf { it.isNotEmpty() }?.let(::pick) ?: return inPlace
+        if (inPlace == null || inPlace.notACover) return best
+        return if (effectiveDetail(best) >= REPLACE_DETAIL * effectiveDetail(inPlace)) best else inPlace
+    }
 
     fun pick(candidates: List<CoverMeasure>): CoverMeasure? {
         if (candidates.isEmpty()) return null

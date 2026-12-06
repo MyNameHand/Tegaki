@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.feature.migration.config.MigrationConfigScreen
+import mihon.feature.migration.list.cover.BestCoverJob
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.category.model.Category
@@ -279,6 +280,17 @@ data object LibraryTab : Tab {
                     // KMK -->
                     // onClickResetInfo = screenModel::resetInfo.takeIf { state.showResetInfo },
                     onClickResetInfo = screenModel::openResetInfoMangaDialog.takeIf { state.showResetInfo },
+                    // KMK -->
+                    onClickFindBestCovers = {
+                        val selection = state.selectedManga.map { it.id }
+                        screenModel.clearSelection()
+                        if (BestCoverJob.start(context, selection)) {
+                            context.toast(context.stringResource(KMR.strings.bestCoverJob_started, selection.size))
+                        } else {
+                            context.toast(KMR.strings.bestCoverJob_alreadyRunning)
+                        }
+                    },
+                    // KMK <--
                     // KMK <--
                     // SY <--
                 )

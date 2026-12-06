@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.clickableNoIndication
@@ -131,13 +132,10 @@ fun MangaCoverDialog(
                             Box {
                                 var expanded by remember { mutableStateOf(false) }
                                 IconButton(
-                                    onClick = {
-                                        if (isCustomCover) {
-                                            expanded = true
-                                        } else {
-                                            onEditClick(EditCoverAction.EDIT)
-                                        }
-                                    },
+                                    // KMK -->
+                                    // Tegaki: always a menu, for "Find best cover"
+                                    onClick = { expanded = true },
+                                    // KMK <--
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
@@ -155,8 +153,20 @@ fun MangaCoverDialog(
                                     modifier = Modifier.background(dropdownBgColor),
                                     // KMK <--
                                 ) {
+                                    // KMK -->
                                     DropdownMenuItem(
-                                        text = { Text(text = stringResource(MR.strings.action_edit)) },
+                                        text = { Text(text = stringResource(KMR.strings.action_findBestCover)) },
+                                        onClick = {
+                                            onEditClick(EditCoverAction.FIND_BEST)
+                                            expanded = false
+                                        },
+                                        colors = MenuDefaults.itemColors().copy(
+                                            textColor = contentColorFor(dropdownBgColor),
+                                        ),
+                                    )
+                                    // KMK <--
+                                    DropdownMenuItem(
+                                        text = { Text(text = stringResource(/* KMK --> */ KMR.strings.action_chooseCoverImage /* KMK <-- */)) },
                                         onClick = {
                                             onEditClick(EditCoverAction.EDIT)
                                             expanded = false
@@ -167,18 +177,24 @@ fun MangaCoverDialog(
                                         ),
                                         // KMK <--
                                     )
-                                    DropdownMenuItem(
-                                        text = { Text(text = stringResource(MR.strings.action_delete)) },
-                                        onClick = {
-                                            onEditClick(EditCoverAction.DELETE)
-                                            expanded = false
-                                        },
-                                        // KMK -->
-                                        colors = MenuDefaults.itemColors().copy(
-                                            textColor = contentColorFor(dropdownBgColor),
-                                        ),
+                                    // KMK -->
+                                    if (isCustomCover) {
                                         // KMK <--
-                                    )
+                                        DropdownMenuItem(
+                                            text = { Text(text = stringResource(MR.strings.action_delete)) },
+                                            onClick = {
+                                                onEditClick(EditCoverAction.DELETE)
+                                                expanded = false
+                                            },
+                                            // KMK -->
+                                            colors = MenuDefaults.itemColors().copy(
+                                                textColor = contentColorFor(dropdownBgColor),
+                                            ),
+                                            // KMK <--
+                                        )
+                                        // KMK -->
+                                    }
+                                    // KMK <--
                                 }
                             }
                         }

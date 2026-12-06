@@ -34,6 +34,12 @@ object Notifications {
     const val CHANNEL_LIBRARY_PROGRESS = "library_progress_channel"
     const val ID_LIBRARY_PROGRESS = -101
     const val ID_LIBRARY_SIZE_WARNING = -103
+
+    // KMK -->
+    /** Tegaki: "Find best covers" on a library selection (progress on the library channel). */
+    const val ID_BEST_COVER_PROGRESS = -110
+    const val ID_BEST_COVER_DONE = -111
+    // KMK <--
     const val CHANNEL_LIBRARY_ERROR = "library_errors_channel"
     const val ID_LIBRARY_ERROR = -102
     const val CHANNEL_LIBRARY_EHENTAI = "library_ehentai_channel"

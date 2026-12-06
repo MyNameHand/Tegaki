@@ -234,7 +234,7 @@ private class MigrateDialogScreenModel(
             val choice = try {
                 withIOContext {
                     val label = sourceManager.getOrStub(current.source).getNameForMangaInfo()
-                    bestCover.find(current, label, target, emptyList())
+                    bestCover.find(current, label, target)
                 }
             } catch (e: CancellationException) {
                 throw e

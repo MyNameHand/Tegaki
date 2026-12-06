@@ -11,9 +11,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import logcat.LogPriority
 import mihon.feature.migration.list.search.AlternativeTitles
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -40,14 +42,20 @@ class CoverFinder(
 ) {
     val previewDir = File(context.cacheDir, "migration_covers")
 
-    /** A measured candidate and its preview, at most [PREVIEW_WIDTH] wide. */
-    data class Found(val measure: CoverMeasure, val preview: File)
+    /** A measured candidate and its preview, at most [PREVIEW_WIDTH] wide (none when not asked for). */
+    data class Found(val measure: CoverMeasure, val preview: File?)
 
     /**
      * Downloads [url] (its full-size original first, see [CoverUrls]) and measures it. Null when it
      * cannot be downloaded or decoded.
      */
-    suspend fun measure(url: String, sourceId: Long?, origin: CoverOrigin, label: String): Found? = withIOContext {
+    suspend fun measure(
+        url: String,
+        sourceId: Long?,
+        origin: CoverOrigin,
+        label: String,
+        withPreview: Boolean = true,
+    ): Found? = withIOContext {
         try {
             // A link set by an earlier pick notes the source that fetched it
             val link = CoverUrls.parse(url)
@@ -55,7 +63,7 @@ class CoverFinder(
             val (usedUrl, bytes) = download(link.address, fetchSource) ?: return@withIOContext null
             val decoded = decode(bytes) ?: return@withIOContext null
             try {
-                analyse(usedUrl, origin, label, bytes, decoded).let {
+                analyse(usedUrl, origin, label, bytes, decoded, withPreview).let {
                     it.copy(measure = it.measure.copy(sourceId = fetchSource))
                 }
             } finally {
@@ -129,7 +137,14 @@ class CoverFinder(
         return sample
     }
 
-    private fun analyse(url: String, origin: CoverOrigin, label: String, bytes: ByteArray, decoded: Decoded): Found {
+    private fun analyse(
+        url: String,
+        origin: CoverOrigin,
+        label: String,
+        bytes: ByteArray,
+        decoded: Decoded,
+        withPreview: Boolean,
+    ): Found {
         val bitmap = decoded.bitmap
 
         val argb = IntArray(bitmap.width * bitmap.height)
@@ -161,7 +176,7 @@ class CoverFinder(
             bytes = bytes.size.toLong(),
             hash = CoverQuality.differenceHash(gray),
         )
-        return Found(measure, writePreview(url, bitmap))
+        return Found(measure, if (withPreview) writePreview(url, bitmap) else null)
     }
 
     private fun writePreview(url: String, bitmap: Bitmap): File {
@@ -248,6 +263,47 @@ class CoverFinder(
         return matches.maxBy { (id, _) ->
             follows?.get(id)?.jsonObject?.get("follows")?.jsonPrimitive?.content?.toLongOrNull() ?: -1L
         }.second
+    }
+
+    /**
+     * Comick's main cover for the series named [names], or null. Comick (now a tracker, its CDN
+     * kept) lists MangaDex's entries and more; spin-offs and abandoned uploads share names, so the
+     * most followed entry listing one of [names] is taken.
+     */
+    suspend fun comickCover(names: List<String>): String? = withIOContext {
+        val queries = (listOf(names.first()) + AlternativeTitles.retryQueries(names.first(), names.drop(1), max = 2))
+        for (query in queries) {
+            val url = "https://api.comick.dev/v1.0/search".toHttpUrl().newBuilder()
+                .addQueryParameter("q", query)
+                .addQueryParameter("limit", "15")
+                .build()
+            val results = try {
+                network.client.newCall(Request.Builder().url(url).header("User-Agent", CoverUrls.APP_USER_AGENT).build())
+                    .await().use { if (it.isSuccessful) it.body.string() else null }
+                    ?.let { json.parseToJsonElement(it) as? JsonArray }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            val best = results.mapNotNull { it as? JsonObject }
+                .filter { comic ->
+                    val titles = listOfNotNull(comic["title"]?.jsonPrimitive?.contentOrNull) +
+                        (comic["md_titles"] as? JsonArray).orEmpty()
+                            .mapNotNull { (it as? JsonObject)?.get("title")?.jsonPrimitive?.contentOrNull }
+                    AlternativeTitles.sharesName(names, titles)
+                }
+                .mapNotNull { comic ->
+                    val key = (comic["md_covers"] as? JsonArray).orEmpty().firstOrNull()
+                        ?.let { (it as? JsonObject)?.get("b2key")?.jsonPrimitive?.contentOrNull }
+                        ?: return@mapNotNull null
+                    val follows = comic["user_follow_count"]?.jsonPrimitive?.longOrNull ?: 0L
+                    follows to "https://meo.comick.pictures/$key"
+                }
+                .maxByOrNull { it.first }
+            if (best != null) return@withIOContext best.second
+        }
+        null
     }
 
     fun clearPreviews() {

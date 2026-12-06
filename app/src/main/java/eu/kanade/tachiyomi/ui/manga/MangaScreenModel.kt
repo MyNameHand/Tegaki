@@ -109,6 +109,8 @@ import logcat.LogPriority
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.manga.model.toDomainManga
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.feature.migration.list.cover.BestCover
+import mihon.feature.migration.list.cover.CoverChoice
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.TriState
@@ -1918,6 +1920,9 @@ class MangaScreenModel(
 
         // KMK -->
         data object ClearManga : Dialog
+
+        /** Tegaki: "Find best cover"; [choice] is searching until the candidates are measured. */
+        data class FindCover(val choice: CoverChoice) : Dialog
         // KMK <--
 
         data object SettingsSheet : Dialog
@@ -1928,6 +1933,42 @@ class MangaScreenModel(
     fun dismissDialog() {
         updateSuccessState { it.copy(dialog = null) }
     }
+
+    // KMK -->
+    private val bestCover by lazy { BestCover() }
+
+    /** Tegaki: measures MangaDex's and Comick's covers against this entry's and shows them all. */
+    fun findBestCover() {
+        val manga = successState?.manga ?: return
+        updateSuccessState { it.copy(dialog = Dialog.FindCover(CoverChoice(searching = true))) }
+        screenModelScope.launchIO {
+            val label = sourceManager.getOrStub(manga.source).getNameForMangaInfo()
+            val choice = try {
+                bestCover.find(manga, label)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Find best cover" }
+                CoverChoice()
+            }
+            updateSuccessState { state ->
+                if (state.dialog is Dialog.FindCover) state.copy(dialog = Dialog.FindCover(choice)) else state
+            }
+        }
+    }
+
+    /** Tegaki: use the candidate at [url] as this entry's cover; kept by later picks. */
+    fun chooseBestCover(url: String) {
+        val state = successState ?: return
+        val choice = (state.dialog as? Dialog.FindCover)?.choice ?: return
+        val found = choice.candidates.firstOrNull { it.measure.url == url } ?: return
+        screenModelScope.launchIO {
+            if (bestCover.set(state.manga, choice.copy(picked = found, byUser = true))) {
+                updateSuccessState { it.copy(manga = it.manga.copy(lastUpdate = it.manga.lastUpdate + 1)) }
+            }
+        }
+    }
+    // KMK <--
 
     fun showDeleteChapterDialog(chapters: List<Chapter>) {
         updateSuccessState { it.copy(dialog = Dialog.DeleteChapters(chapters)) }

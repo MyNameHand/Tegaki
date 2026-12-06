@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,10 +13,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -44,24 +47,35 @@ fun CoverChooserDialog(
         onDismissRequest = onDismissRequest,
         title = { Text(stringResource(KMR.strings.coverChooser_title)) },
         text = {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 120.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(choice.candidates, key = { it.measure.url }) { found ->
-                    val selected = found.measure.url == choice.picked?.measure?.url
-                    CoverCandidate(found, selected) {
-                        onChoose(found.measure.url)
-                        onDismissRequest()
-                    }
+            when {
+                choice.searching -> Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
+                choice.candidates.isEmpty() -> Text(stringResource(KMR.strings.coverChooser_nothingFound))
+                else -> CoverGrid(choice, onChoose, onDismissRequest)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(MR.strings.action_close)) }
         },
     )
+}
+
+@Composable
+private fun CoverGrid(choice: CoverChoice, onChoose: (String) -> Unit, onDismissRequest: () -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 120.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(choice.candidates, key = { it.measure.url }) { found ->
+            val selected = found.measure.url == choice.picked?.measure?.url
+            CoverCandidate(found, selected) {
+                onChoose(found.measure.url)
+                onDismissRequest()
+            }
+        }
+    }
 }
 
 @Composable
