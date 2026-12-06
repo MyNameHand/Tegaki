@@ -322,7 +322,9 @@ class ReaderPreferences(
         val PageLayouts = listOf(
             SYMR.strings.single_page,
             SYMR.strings.double_pages,
-            SYMR.strings.automatic_orientation,
+            // KMK -->
+            KMR.strings.automatic_pageLayout,
+            // KMK <--
         )
 
         val CenterMarginTypes = listOf(

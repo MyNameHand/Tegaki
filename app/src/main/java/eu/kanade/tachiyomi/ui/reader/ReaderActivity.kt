@@ -152,6 +152,10 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 class ReaderActivity : BaseActivity() {
 
     companion object {
+        // KMK -->
+        /** Window width from which "Automatic" page layout shows two pages, see isWideWindow. */
+        private const val WIDE_WINDOW_DP = 600
+        // KMK <--
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?/* SY --> */, page: Int? = null/* SY <-- */): Intent {
             return Intent(context, ReaderActivity::class.java).apply {
@@ -905,12 +909,25 @@ class ReaderActivity : BaseActivity() {
     }
 
     private fun setDoublePageMode(viewer: PagerViewer) {
-        val currentOrientation = resources.configuration.orientation
         // A paired holder renders only its first page in split mode, dropping the sibling.
-        viewer.config.doublePages = currentOrientation == Configuration.ORIENTATION_LANDSCAPE &&
+        viewer.config.doublePages = /* KMK --> */ isWideWindow() /* KMK <-- */ &&
             !viewer.config.dualPageSplit
         viewModel.setDoublePages(viewer.config.doublePages)
     }
+
+    // KMK -->
+    /**
+     * Tegaki: whether "Automatic" page layout shows two pages. Landscape, or a window at least
+     * [WIDE_WINDOW_DP] wide (Android's medium-width class): an unfolded foldable held upright is
+     * slightly taller than wide, so it counts as portrait, yet has room for two pages. The reader is
+     * recreated when the phone folds or unfolds, so this is evaluated again each time.
+     */
+    private fun isWideWindow(): Boolean {
+        val configuration = resources.configuration
+        return configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
+            configuration.screenWidthDp >= WIDE_WINDOW_DP
+    }
+    // KMK <--
 
     private fun shiftDoublePages() {
         val viewer = viewModel.state.value.viewer as? PagerViewer ?: return
@@ -1416,9 +1433,7 @@ class ReaderActivity : BaseActivity() {
                         !it &&
                             when (readerPreferences.pageLayout().get()) {
                                 PagerConfig.PageLayout.DOUBLE_PAGES -> true
-                                PagerConfig.PageLayout.AUTOMATIC ->
-                                    resources.configuration.orientation ==
-                                        Configuration.ORIENTATION_LANDSCAPE
+                                PagerConfig.PageLayout.AUTOMATIC -> /* KMK --> */ isWideWindow() /* KMK <-- */
                                 else -> false
                             },
                         true,

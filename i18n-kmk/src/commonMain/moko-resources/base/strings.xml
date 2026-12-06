@@ -212,6 +212,7 @@
     <string name="coverChooser_flag_enlarged">Enlarged</string>
     <string name="coverChooser_flag_compressed">Heavily compressed</string>
     <string name="coverChooser_nothingFound">No covers found</string>
+    <string name="automatic_pageLayout">Automatic (two pages on wide screens)</string>
     <string name="action_findBestCover">Find best cover</string>
     <string name="action_findBestCovers">Find best covers</string>
     <string name="action_chooseCoverImage">Choose image</string>
