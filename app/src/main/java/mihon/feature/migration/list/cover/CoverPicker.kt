@@ -58,11 +58,15 @@ enum class CoverFlag { BLACK_AND_WHITE, NOT_COVER_SHAPED, ENLARGED, COMPRESSED }
  * 2. MangaDex's main cover wins when it has at least [MANGADEX_DETAIL] of the detail of the best
  *    other one; the user prefers it, as it is usually the latest volume's cover.
  * 3. Otherwise the picture most sources agree on wins (an ad or a page appears on one source only),
- *    and among copies of it the one with the most real detail, then the least compression.
+ *    and among copies of it the one with the most real detail, then the least compression. Only
+ *    covers with at least [AGREEMENT_DETAIL] of the sharpest one's detail take part: agreement
+ *    settles which picture is the real cover, it must not pick a small copy over a sharp original
+ *    of other art (Seirei Gensouki: two 361 px copies of the old art against a 3024 px poster).
  */
 object CoverPicker {
 
     const val MANGADEX_DETAIL = 0.75
+    const val AGREEMENT_DETAIL = 0.5
 
     fun pick(candidates: List<CoverMeasure>): CoverMeasure? {
         if (candidates.isEmpty()) return null
@@ -72,18 +76,23 @@ object CoverPicker {
         if (mangaDex != null && (bestOther == null || mangaDex.detailWidth >= MANGADEX_DETAIL * bestOther.detailWidth)) {
             return mangaDex
         }
-        val agreement = usable.associateWith { c ->
+        val sharpest = usable.maxOf(::effectiveDetail)
+        val contenders = usable.filter { effectiveDetail(it) >= AGREEMENT_DETAIL * sharpest }
+        val agreement = contenders.associateWith { c ->
             candidates.count { o ->
                 o !== c && CoverQuality.hashDistance(c.hash, o.hash) <= CoverQuality.SAME_PICTURE
             }
         }
         val most = agreement.values.max()
-        return usable.filter { agreement[it] == most }.maxWith(byDetail)
+        return contenders.filter { agreement[it] == most }.maxWith(byDetail)
     }
 
-    /** Real detail, with heavy compression costing 15 %; then quality, then file size. */
+    /** Real detail, with heavy compression costing 15 %. */
+    private fun effectiveDetail(m: CoverMeasure) = m.detailWidth * if (CoverFlag.COMPRESSED in m.flags) 0.85 else 1.0
+
+    /** [effectiveDetail], then quality, then file size. */
     val byDetail: Comparator<CoverMeasure> = compareBy<CoverMeasure>(
-        { it.detailWidth * if (CoverFlag.COMPRESSED in it.flags) 0.85 else 1.0 },
+        ::effectiveDetail,
         { it.jpegQuality ?: 90 },
         { it.bytes },
     )

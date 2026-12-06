@@ -78,6 +78,21 @@ class CoverPickerTest {
     }
 
     @Test
+    fun `agreement does not pick a small copy over a sharp original of other art`() {
+        // Seirei Gensouki on r10835: Comick's old art at 361 px, also on another source, lost the
+        // 3024 px Atsumaru poster to agreement
+        val pick = CoverPicker.pick(
+            listOf(
+                cover("comick", CoverOrigin.CURRENT, width = 361, height = 600, quality = 85),
+                cover("other source", width = 300, height = 498, quality = 80),
+                cover("atsumaru", width = 3024, height = 4299, quality = 86, hash = latestVolume),
+                cover("mangadex", CoverOrigin.MANGADEX, width = 980, height = 980, hash = otherPicture(5)),
+            ),
+        )
+        pick?.label shouldBe "atsumaru"
+    }
+
+    @Test
     fun `among copies of one picture the least compressed wins at equal detail`() {
         val pick = CoverPicker.pick(
             listOf(
