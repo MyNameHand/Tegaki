@@ -15,24 +15,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastForEach
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.core.screen.Screen
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
+import eu.kanade.tachiyomi.source.getNameForMangaInfo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import logcat.LogPriority
 import mihon.domain.migration.models.MigrationFlag
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.feature.common.utils.getLabel
+import mihon.feature.migration.list.cover.BestCover
+import mihon.feature.migration.list.cover.CoverChoice
+import mihon.feature.migration.list.cover.CoverChooserDialog
+import mihon.feature.migration.list.cover.coverLabel
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -55,6 +72,9 @@ internal fun Screen.MigrateMangaDialog(
         screenModel.init(current, target)
     }
     val state by screenModel.state.collectAsState()
+    // KMK -->
+    var choosingCover by remember { mutableStateOf(false) }
+    // KMK <--
 
     if (state.isMigrated) return
 
@@ -81,6 +101,25 @@ internal fun Screen.MigrateMangaDialog(
                         onCheckedChange = { screenModel.toggleSelection(flag) },
                     )
                 }
+                // KMK -->
+                val cover = state.cover
+                if (cover != null) {
+                    val note = when {
+                        cover.searching -> stringResource(KMR.strings.migrationListScreen_findingCoverText)
+                        else -> cover.picked?.let {
+                            stringResource(KMR.strings.migrationListScreen_coverFromText, coverLabel(it.measure))
+                        }
+                    }
+                    if (note != null) {
+                        TextButton(
+                            onClick = { choosingCover = true },
+                            enabled = cover.candidates.size >= 2,
+                        ) {
+                            Text(text = note)
+                        }
+                    }
+                }
+                // KMK <--
             }
         },
         confirmButton = {
@@ -124,6 +163,17 @@ internal fun Screen.MigrateMangaDialog(
             }
         },
     )
+
+    // KMK -->
+    val cover = state.cover
+    if (choosingCover && cover != null) {
+        CoverChooserDialog(
+            choice = cover,
+            onChoose = screenModel::chooseCover,
+            onDismissRequest = { choosingCover = false },
+        )
+    }
+    // KMK <--
 }
 
 private class MigrateDialogScreenModel(
@@ -131,7 +181,15 @@ private class MigrateDialogScreenModel(
     private val coverCache: CoverCache = Injekt.get(),
     private val downloadManager: DownloadManager = Injekt.get(),
     private val migrateManga: MigrateMangaUseCase = Injekt.get(),
+    // KMK -->
+    private val sourceManager: SourceManager = Injekt.get(),
+    // KMK <--
 ) : StateScreenModel<MigrateDialogScreenModel.State>(State()) {
+
+    // KMK -->
+    private val bestCover = BestCover()
+    private var coverJob: Job? = null
+    // KMK <--
 
     fun init(current: Manga, target: Manga) {
         val applicableFlags = buildList {
@@ -161,7 +219,41 @@ private class MigrateDialogScreenModel(
                 selectedFlags = selectedFlags,
             )
         }
+        // KMK -->
+        findCover(current, target)
+        // KMK <--
     }
+
+    // KMK -->
+    /** Starts looking as soon as the dialog opens, so the pick is usually ready by the time it is confirmed. */
+    private fun findCover(current: Manga, target: Manga) {
+        coverJob?.cancel()
+        if (!sourcePreference.migrationPickBestCover().get() || !bestCover.appliesTo(current)) return
+        mutableState.update { it.copy(cover = CoverChoice(searching = true)) }
+        coverJob = screenModelScope.launch {
+            val choice = try {
+                withIOContext {
+                    val label = sourceManager.getOrStub(current.source).getNameForMangaInfo()
+                    bestCover.find(current, label, target, emptyList())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Best cover" }
+                null
+            }
+            mutableState.update { it.copy(cover = choice) }
+        }
+    }
+
+    fun chooseCover(url: String) {
+        mutableState.update { state ->
+            val choice = state.cover ?: return@update state
+            val found = choice.candidates.firstOrNull { it.measure.url == url } ?: return@update state
+            state.copy(cover = choice.copy(picked = found, byUser = true))
+        }
+    }
+    // KMK <--
 
     fun toggleSelection(flag: MigrationFlag) {
         mutableState.update {
@@ -182,6 +274,10 @@ private class MigrateDialogScreenModel(
         mutableState.update { it.copy(isMigrating = true) }
         try {
             migrateManga(current, target, replace, /* KMK --> */ state.selectedFlags /* KMK <-- */)
+            // KMK -->
+            coverJob?.join()
+            bestCover.apply(current, target, this.state.value.cover?.picked?.measure?.url)
+            // KMK <--
             mutableState.update { it.copy(isMigrating = false, isMigrated = true) }
             // KMK -->
         } catch (_: Throwable) {
@@ -197,5 +293,8 @@ private class MigrateDialogScreenModel(
         val selectedFlags: Set<MigrationFlag> = emptySet(),
         val isMigrating: Boolean = false,
         val isMigrated: Boolean = false,
+        // KMK -->
+        val cover: CoverChoice? = null,
+        // KMK <--
     )
 }
