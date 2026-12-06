@@ -227,10 +227,10 @@ class MangaCoverFetcher(
             response.close()
         }
         var response = newCall(address).await()
-        // A cover link from another site, set before links noted their source, may be refused with the
-        // entry's source's browser headers (Atsumaru's CDN refuses cross-site image fetches); ask once
-        // more without them. Costs a request only when the cover failed anyway.
-        if (!response.isSuccessful && link.sourceId == null && fetchSource != null) {
+        // A cover from another site may be refused with a source's browser headers (Atsumaru's CDN
+        // refuses cross-site image fetches): a link from before links noted their source, or one whose
+        // noted source is gone. Ask once more without them; costs a request only when the cover failed.
+        if (!response.isSuccessful && fetchSource != null) {
             val plain = try {
                 callFactoryLazy.value.newCall(newRequest(address, withSourceHeaders = false)).await()
             } catch (e: CancellationException) {
