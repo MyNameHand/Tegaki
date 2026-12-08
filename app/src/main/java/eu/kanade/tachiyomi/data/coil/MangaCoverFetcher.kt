@@ -223,7 +223,11 @@ class MangaCoverFetcher(
             } catch (_: Exception) {
                 continue
             }
-            if (response.isSuccessful && response.body.contentType()?.type == "image") return response
+            if (response.isSuccessful && response.body.contentType()?.type == "image") {
+                // The header is enough for the size; the original must beat the reduced copy
+                val width = response.peekBody(HEADER_PEEK).byteStream().use(CoverUrls::widthOf)
+                if (!CoverUrls.smallerThanReduced(address, width)) return response
+            }
             response.close()
         }
         var response = newCall(address).await()
@@ -540,6 +544,9 @@ class MangaCoverFetcher(
 
     companion object {
         val USE_CUSTOM_COVER_KEY = Extras.Key(true)
+
+        /** Tegaki: enough of an image to read its size from the header. */
+        private const val HEADER_PEEK = 256L * 1024
 
         private val CACHE_CONTROL_NO_STORE = CacheControl.Builder().noStore().build()
         private val CACHE_CONTROL_NO_NETWORK_NO_CACHE = CacheControl.Builder().noCache().onlyIfCached().build()

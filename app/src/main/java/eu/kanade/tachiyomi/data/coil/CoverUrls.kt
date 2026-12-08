@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.data.coil
 
+import android.graphics.BitmapFactory
 import eu.kanade.tachiyomi.BuildConfig
+import java.io.InputStream
 
 /**
  * Tegaki: covers at full size. Several sources hand out a reduced copy of the cover although the
@@ -24,6 +26,33 @@ object CoverUrls {
         ATSUMARU.matchEntire(url)?.let { m -> return listOf("${m.groupValues[1]}.jpg", "${m.groupValues[1]}.png") }
         MANGADEX.matchEntire(url)?.let { return listOf(it.groupValues[1]) }
         return emptyList()
+    }
+
+    /**
+     * Whether a full-size original [width] pixels wide is narrower than the reduced copy at [url] it
+     * would replace, so not worth using: the original is not always bigger (an Atsumaru poster of
+     * 160×209 behind its 400×600 `-large`). False when either width is unknown.
+     */
+    fun smallerThanReduced(url: String, width: Int): Boolean {
+        val reduced = reducedWidth(url) ?: return false
+        return width in 1 until reduced
+    }
+
+    private fun reducedWidth(url: String): Int? {
+        ATSUMARU.matchEntire(url)?.let { return if ("-large." in url) ATSUMARU_LARGE else null }
+        MANGADEX.matchEntire(url)?.let { return if (url.substringBefore('?').substringBefore('#').endsWith(".256.jpg")) 256 else 512 }
+        COMICK.matchEntire(url)?.let { return if ("-s." in url) COMICK_SMALL else null }
+        return null
+    }
+
+    private const val ATSUMARU_LARGE = 400
+    private const val COMICK_SMALL = 500
+
+    /** An image's width from its header, or -1 when it can't be read (or the format isn't known). */
+    fun widthOf(bytes: InputStream): Int {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(bytes, null, bounds)
+        return bounds.outWidth
     }
 
     /**
