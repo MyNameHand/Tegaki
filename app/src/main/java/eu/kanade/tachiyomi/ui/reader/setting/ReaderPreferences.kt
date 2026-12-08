@@ -23,6 +23,9 @@ class ReaderPreferences(
     // KMK -->
     /** Tegaki: page curl in the paged readers (Android 13+). */
     fun pageCurlPager() = preferenceStore.getBoolean("pref_page_curl_pager", false)
+
+    /** Tegaki: show the manga's cover when a foldable is folded shut while reading. */
+    fun foldCover() = preferenceStore.getBoolean("pref_fold_cover", false)
     // KMK <--
 
     fun pageTransitionsWebtoon() = preferenceStore.getBoolean("pref_enable_transitions_webtoon_key", true)

@@ -1,15 +1,19 @@
 package eu.kanade.presentation.reader.settings
 
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.util.system.hasDisplayCutout
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.SettingsChipRow
@@ -98,6 +102,17 @@ internal fun GeneralPage(screenModel: ReaderSettingsScreenModel) {
         label = stringResource(MR.strings.pref_keep_screen_on),
         pref = screenModel.preferences.keepScreenOn(),
     )
+
+    // KMK -->
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        LocalContext.current.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+    ) {
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_foldCover),
+            pref = screenModel.preferences.foldCover(),
+        )
+    }
+    // KMK <--
 
     CheckboxItem(
         label = stringResource(MR.strings.pref_read_with_long_tap),

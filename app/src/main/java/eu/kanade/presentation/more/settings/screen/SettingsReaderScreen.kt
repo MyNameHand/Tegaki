@@ -1,10 +1,12 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderBottomButton
@@ -155,6 +157,16 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.keepScreenOn(),
                     title = stringResource(MR.strings.pref_keep_screen_on),
                 ),
+                // KMK -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.foldCover(),
+                    title = stringResource(KMR.strings.pref_foldCover),
+                    subtitle = stringResource(KMR.strings.pref_foldCover_summary),
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                        LocalContext.current.packageManager
+                            .hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
+                ),
+                // KMK <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber(),
                     title = stringResource(MR.strings.pref_show_page_number),

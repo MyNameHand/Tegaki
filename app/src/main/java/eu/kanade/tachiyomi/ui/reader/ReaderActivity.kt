@@ -69,6 +69,7 @@ import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.reader.ChapterListDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
+import eu.kanade.presentation.reader.FoldCover
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
@@ -118,6 +119,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -156,6 +158,9 @@ class ReaderActivity : BaseActivity() {
         // KMK -->
         /** Window width from which "Automatic" page layout shows two pages, see isWideWindow. */
         private const val WIDE_WINDOW_DP = 600
+
+        private const val STATE_SMALLEST_WIDTH = "tegaki.smallestWidth"
+        private const val STATE_FOLD_COVER = "tegaki.foldCover"
         // KMK <--
 
         fun newIntent(context: Context, mangaId: Long?, chapterId: Long?/* SY --> */, page: Int? = null/* SY <-- */): Intent {
@@ -171,6 +176,11 @@ class ReaderActivity : BaseActivity() {
     }
 
     private val readerPreferences = Injekt.get<ReaderPreferences>()
+
+    // KMK -->
+    /** Tegaki: the cover is shown over the reader because the phone was just folded shut. */
+    private val foldCover = MutableStateFlow(false)
+    // KMK <--
     private val preferences = Injekt.get<BasePreferences>()
 
     // KMK -->
@@ -233,6 +243,9 @@ class ReaderActivity : BaseActivity() {
         binding = ReaderActivityBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.setComposeOverlay()
+        // KMK -->
+        showFoldCoverIfFolded(savedInstanceState)
+        // KMK <--
 
         if (viewModel.needsInit()) {
             val manga = intent.extras?.getLong("manga", -1) ?: -1L
@@ -355,6 +368,15 @@ class ReaderActivity : BaseActivity() {
                 ContentOverlay(state = state)
 
                 AppBars(state = state)
+
+                // KMK -->
+                val showFoldCover by foldCover.collectAsState()
+                FoldCover(
+                    visible = showFoldCover,
+                    manga = state.manga,
+                    onOpen = { foldCover.value = false },
+                )
+                // KMK <--
             }
 
             // KMK -->
@@ -935,6 +957,36 @@ class ReaderActivity : BaseActivity() {
         val configuration = resources.configuration
         return configuration.orientation == Configuration.ORIENTATION_LANDSCAPE ||
             configuration.screenWidthDp >= WIDE_WINDOW_DP
+    }
+
+    /**
+     * Tegaki: "Show cover when folded". Folding a foldable shut moves the reader to the outer screen
+     * and recreates it; the smallest screen width then drops from the inner screen's (600dp and up)
+     * to a phone's. Rotation never changes the smallest width, so it doesn't count. Split screen
+     * does, hence the multi-window check, and only phones with a hinge sensor take part.
+     */
+    private fun showFoldCoverIfFolded(savedInstanceState: Bundle?) {
+        savedInstanceState ?: return
+        if (!readerPreferences.foldCover().get() || isInMultiWindowMode || !hasHinge()) return
+        val now = resources.configuration.smallestScreenWidthDp
+        if (now >= WIDE_WINDOW_DP) return
+        val justFolded = savedInstanceState.getInt(STATE_SMALLEST_WIDTH, 0) >= WIDE_WINDOW_DP
+        // Also kept through a rotation of the outer screen while the cover shows
+        val stillShown = savedInstanceState.getBoolean(STATE_FOLD_COVER, false)
+        if (justFolded || stillShown) {
+            foldCover.value = true
+            setMenuVisibility(false)
+        }
+    }
+
+    private fun hasHinge(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE)
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_SMALLEST_WIDTH, resources.configuration.smallestScreenWidthDp)
+        outState.putBoolean(STATE_FOLD_COVER, foldCover.value)
     }
     // KMK <--
 
