@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.util.system.isTestChannel
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
@@ -227,7 +228,14 @@ internal class AppUpdateNotifier(private val context: Context) {
     fun onInstallFinished() {
         with(notificationBuilder) {
             setContentTitle(context.stringResource(KMR.strings.update_completed))
-            setContentText(context.stringResource(MR.strings.updated_version, BuildConfig.VERSION_NAME))
+            // Tegaki: the test app is known by its r-number; its version name is only the stable it builds on
+            setContentText(
+                if (isTestChannel) {
+                    context.stringResource(KMR.strings.updated_testBuild, BuildConfig.COMMIT_COUNT)
+                } else {
+                    context.stringResource(MR.strings.updated_version, BuildConfig.VERSION_NAME)
+                },
+            )
             setSmallIcon(R.drawable.ic_stat_tegaki)
             setAutoCancel(true)
             setOngoing(false)

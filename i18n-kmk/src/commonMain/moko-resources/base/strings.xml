@@ -160,6 +160,7 @@
     <!--UpdateCheck-->
     <string name="update_check_try_now">Try now</string>
     <string name="update_completed">Update completed</string>
+    <string name="updated_testBuild">Updated to r%1$s</string>
     <string name="open">Open</string>
     <string name="release_page">Release page</string>
     <string name="could_not_install_update">Could not install update</string>

@@ -21,3 +21,7 @@ val isReleaseBuildType: Boolean
 
 val isFossBuildType: Boolean
     inline get() = BuildConfig.BUILD_TYPE == "foss"
+
+/** Tegaki: the rolling test app (moe.tegaki.test), known by its commit count rather than its version. */
+val isTestChannel: Boolean
+    inline get() = BuildConfig.APPLICATION_ID.endsWith(".test")
