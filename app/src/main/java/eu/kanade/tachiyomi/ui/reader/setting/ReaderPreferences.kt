@@ -20,6 +20,11 @@ class ReaderPreferences(
     // SY -->
     fun pageTransitionsPager() = preferenceStore.getBoolean("pref_enable_transitions_pager_key", true)
 
+    // KMK -->
+    /** Tegaki: page curl in the paged readers (Android 13+). */
+    fun pageCurlPager() = preferenceStore.getBoolean("pref_page_curl_pager", false)
+    // KMK <--
+
     fun pageTransitionsWebtoon() = preferenceStore.getBoolean("pref_enable_transitions_webtoon_key", true)
     // SY <--
 

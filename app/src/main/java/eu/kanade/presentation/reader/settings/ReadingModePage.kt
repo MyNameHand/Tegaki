@@ -1,5 +1,6 @@
 package eu.kanade.presentation.reader.settings
 
+import android.os.Build
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -173,6 +174,15 @@ private fun PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
         label = stringResource(MR.strings.pref_page_transitions),
         pref = screenModel.preferences.pageTransitionsPager(),
     )
+
+    // KMK -->
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_pageCurl),
+            pref = screenModel.preferences.pageCurlPager(),
+        )
+    }
+    // KMK <--
 
     CheckboxItem(
         label = stringResource(SYMR.strings.invert_double_pages),

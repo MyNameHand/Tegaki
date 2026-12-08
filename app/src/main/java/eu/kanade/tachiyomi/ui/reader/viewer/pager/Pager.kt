@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.content.Context
+import android.graphics.Canvas
 import android.os.Parcelable
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -40,6 +41,33 @@ open class Pager(
     }
     // SY <--
 
+    // KMK -->
+    /** Tegaki: pages turn sideways (left-to-right or right-to-left). */
+    val isSideways = isHorizontal
+
+    /** Tegaki: drawn in place of the pages while it is active, see [PagerCurl]. */
+    interface Overlay {
+        val isActive: Boolean
+        fun onTouch(ev: MotionEvent)
+        fun draw(canvas: Canvas)
+    }
+
+    var overlay: Overlay? = null
+
+    override fun dispatchDraw(canvas: Canvas) {
+        val overlay = overlay
+        if (overlay == null || !overlay.isActive) {
+            super.dispatchDraw(canvas)
+            return
+        }
+        // The canvas scrolls with the pages; the overlay stays put
+        val save = canvas.save()
+        canvas.translate(scrollX.toFloat(), scrollY.toFloat())
+        overlay.draw(canvas)
+        canvas.restoreToCount(save)
+    }
+    // KMK <--
+
     /**
      * Gesture listener that implements tap and long tap events.
      */
@@ -71,6 +99,9 @@ open class Pager(
      * Dispatches a touch event.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        // KMK -->
+        overlay?.onTouch(ev)
+        // KMK <--
         val handled = super.dispatchTouchEvent(ev)
         if (isGestureDetectorEnabled) {
             gestureDetector.onTouchEvent(ev)

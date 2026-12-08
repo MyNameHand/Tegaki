@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.viewer.pager
 
 import android.graphics.PointF
+import android.os.Build
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -63,6 +64,20 @@ abstract class PagerViewer(
         // KMK <--
     )
 
+    // KMK -->
+    /** Tegaki: the page curl, on sideways pagers where Android can run it (13+). */
+    private val curl = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pager.isSideways) {
+        PagerCurl(
+            pager = pager,
+            mirror = this is R2LPagerViewer,
+            enabled = { config.pageCurl },
+            itemAt = { adapter.joinedItems.getOrNull(it) },
+        )
+    } else {
+        null
+    }
+    // KMK <--
+
     /**
      * Currently active item. It can be a chapter page or a chapter transition.
      */
@@ -117,6 +132,12 @@ abstract class PagerViewer(
         pager.id = R.id.reader_pager
         pager.adapter = adapter
         pager.addOnPageChangeListener(pagerListener)
+        // KMK -->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && curl != null) {
+            pager.addOnPageChangeListener(curl.pageChangeListener)
+            pager.overlay = curl
+        }
+        // KMK <--
         pager.tapListener = { event ->
             val viewPosition = IntArray(2)
             pager.getLocationOnScreen(viewPosition)
@@ -169,6 +190,9 @@ abstract class PagerViewer(
 
     override fun destroy() {
         super.destroy()
+        // KMK -->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) curl?.destroy()
+        // KMK <--
         scope.cancel()
     }
 
@@ -368,7 +392,7 @@ abstract class PagerViewer(
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
             if (holder != null && config.navigateToPan && holder.canPanRight()) {
                 holder.panRight()
-            } else {
+            } else if (!turnWithCurl(+1)) {
                 pager.setCurrentItem(pager.currentItem + 1, config.usePageTransitions)
             }
         }
@@ -382,11 +406,16 @@ abstract class PagerViewer(
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
             if (holder != null && config.navigateToPan && holder.canPanLeft()) {
                 holder.panLeft()
-            } else {
+            } else if (!turnWithCurl(-1)) {
                 pager.setCurrentItem(pager.currentItem - 1, config.usePageTransitions)
             }
         }
     }
+
+    // KMK -->
+    private fun turnWithCurl(delta: Int): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && curl?.turn(delta) == true
+    // KMK <--
 
     /**
      * Pans to the top of the page or if already on the top moves to the previous page.

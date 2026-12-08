@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -306,6 +307,14 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.pageTransitionsPager(),
                     title = stringResource(MR.strings.pref_page_transitions),
                 ),
+                // KMK -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pageCurlPager(),
+                    title = stringResource(KMR.strings.pref_pageCurl),
+                    subtitle = stringResource(KMR.strings.pref_pageCurl_summary),
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                ),
+                // KMK <--
                 // SY <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = landscapeZoomPref,

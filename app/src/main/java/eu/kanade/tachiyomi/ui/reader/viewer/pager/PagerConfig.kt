@@ -64,6 +64,11 @@ class PagerConfig(
     // SY -->
     var usePageTransitions = false
 
+    // KMK -->
+    /** Tegaki: turn pages with a page curl (see [PagerCurl]). */
+    var pageCurl = false
+    // KMK <--
+
     var shiftDoublePage = false
 
     var doublePages =
@@ -197,6 +202,11 @@ class PagerConfig(
         // SY -->
         readerPreferences.pageTransitionsPager()
             .register({ usePageTransitions = it }, { imagePropertyChangedListener?.invoke() })
+
+        // KMK -->
+        readerPreferences.pageCurlPager()
+            .register({ pageCurl = it })
+        // KMK <--
 
         readerPreferences.pageLayout()
             .register(

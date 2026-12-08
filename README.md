@@ -35,6 +35,11 @@ The priority-based scanlator filter is adapted from [@AwkwardPeak7](https://gith
 Mihon pull request [#2828](https://github.com/mihonapp/mihon/pull/2828) (unmerged upstream at the time
 of writing). Any bugs in this fork's version of it are this fork's own.
 
+The page curl's geometry and shading are adapted from the curl in
+[webgpuviewer](https://github.com/mpreg-ca/webgpuviewer) (MIT), found through
+[Foldchiyomi](https://github.com/GarrettKK/Foldchiyomi). Tegaki ports it to Android's own runtime
+shaders; its MIT notice is kept in `PageCurl.kt`.
+
 ## Disclaimer
 
 The developers of this application do not have any affiliation with the content providers available, and this application hosts zero content.
