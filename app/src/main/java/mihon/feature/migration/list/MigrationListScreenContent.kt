@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -34,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +80,9 @@ fun MigrationListScreenContent(
     items: ImmutableList<MigratingManga>,
     migrationComplete: Boolean,
     finishedCount: Int,
+    // KMK -->
+    problemsSorted: Int,
+    // KMK <--
     onItemClick: (Manga) -> Unit,
     onSearchManually: (MigratingManga) -> Unit,
     onSkip: (Long) -> Unit,
@@ -130,7 +135,19 @@ fun MigrationListScreenContent(
             )
         },
     ) { contentPadding ->
-        FastScrollLazyColumn(contentPadding = contentPadding + topSmallPaddingValues) {
+        // KMK -->
+        // Tegaki: the entries that need a look were just brought to the top; show them
+        val listState = rememberLazyListState()
+        LaunchedEffect(problemsSorted) {
+            if (problemsSorted > 0) listState.animateScrollToItem(0)
+        }
+        // KMK <--
+        FastScrollLazyColumn(
+            contentPadding = contentPadding + topSmallPaddingValues,
+            // KMK -->
+            state = listState,
+            // KMK <--
+        ) {
             items(items, key = { it.manga.id }) { item ->
                 Row(
                     Modifier

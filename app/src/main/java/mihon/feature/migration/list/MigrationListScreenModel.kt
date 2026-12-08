@@ -183,6 +183,7 @@ class MigrationListScreenModel(
         MigrationKeepAlive.update(context, MigrationKeepAlive.Progress(migrating = false, done = 0, total = mangas.size))
         try {
             matchAll(mangas, sources, load)
+            problemsFirst()
         } finally {
             if (migrateJob == null) {
                 if (currentCoroutineContext().isActive) {
@@ -361,6 +362,29 @@ class MigrationListScreenModel(
             navigateBack()
         }
     }
+
+    // KMK -->
+    /**
+     * Tegaki: once matching is done, bring the entries that need a look to the top: not found, then
+     * behind, then the matches, each in its original order. Done once, so nothing moves afterwards
+     * while the user works through them.
+     */
+    private fun problemsFirst() {
+        fun rank(item: MigratingManga) = when (item.searchResult.value) {
+            SearchResult.NotFound -> 0
+            is SearchResult.Behind -> 1
+            else -> 2
+        }
+        mutableState.update { state ->
+            val sorted = state.items.sortedBy(::rank)
+            if (sorted.indices.all { sorted[it] === state.items[it] }) {
+                state
+            } else {
+                state.copy(items = sorted.toImmutableList(), problemsSorted = state.problemsSorted + 1)
+            }
+        }
+    }
+    // KMK <--
 
     private suspend fun Manga.toBehindSearchResult(currentLatest: Double?): SearchResult.Behind {
         val chapterInfo = getChapterInfo(id)
@@ -669,6 +693,10 @@ class MigrationListScreenModel(
         val finishedCount: Int = 0,
         val migrationComplete: Boolean = false,
         val dialog: Dialog? = null,
+        // KMK -->
+        /** Tegaki: bumped when [problemsFirst] reorders the list, so it scrolls to the top. */
+        val problemsSorted: Int = 0,
+        // KMK <--
     ) {
         val mangaIds: List<Long> = items.map { it.manga.id }
     }
