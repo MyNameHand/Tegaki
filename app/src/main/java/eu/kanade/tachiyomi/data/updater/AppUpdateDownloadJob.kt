@@ -170,6 +170,9 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         try {
             // File where the apk will be saved.
             val apkFile = File(context.externalCacheDir, "update.apk")
+            // Tegaki: the previous update's APK is still here; resuming onto it glued the new APK's tail to the
+            // old one, so the first install of every update failed with "There's a problem with the app file"
+            apkFile.delete()
 
             // KMK -->
             network.downloadFileWithResume(url, apkFile, progressListener)
