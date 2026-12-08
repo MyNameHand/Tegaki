@@ -8,6 +8,8 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import mihon.domain.migration.models.MigrationFlag
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import tachiyomi.domain.category.interactor.GetCategories
@@ -70,126 +72,131 @@ class MigrateMangaUseCase(
                 // SY <--
             ).getOrThrow()
 
-            // Update chapters read, bookmark and dateFetch
-            if (MigrationFlag.CHAPTER in flags) {
-                val prevMangaChapters = getChaptersByMangaId.await(current.id)
-                val mangaChapters = getChaptersByMangaId.await(target.id)
+            // Tegaki: from here on the entry is moved over in one go. A cancel lands before this (during
+            // the fetch above, which is most of the time) or after it, never between the steps, which
+            // could leave the old entry in the library with its downloads already deleted.
+            withContext(NonCancellable) {
+                // Update chapters read, bookmark and dateFetch
+                if (MigrationFlag.CHAPTER in flags) {
+                    val prevMangaChapters = getChaptersByMangaId.await(current.id)
+                    val mangaChapters = getChaptersByMangaId.await(target.id)
 
-                val maxChapterRead = prevMangaChapters
-                    .filter { it.read }
-                    .maxOfOrNull { it.chapterNumber }
+                    val maxChapterRead = prevMangaChapters
+                        .filter { it.read }
+                        .maxOfOrNull { it.chapterNumber }
 
-                // SY -->
-                val historyUpdates = mutableListOf<HistoryUpdate>()
-                val prevHistoryList = getHistory.await(current.id)
-                    // SY <--
-                    // KMK -->
-                    .associateBy { it.chapterId }
-                // KMK <--
-
-                val updatedMangaChapters = mangaChapters.map { mangaChapter ->
-                    var updatedChapter = mangaChapter
-                    if (updatedChapter.isRecognizedNumber) {
-                        val prevChapter = prevMangaChapters
-                            .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
-
-                        if (prevChapter != null) {
-                            updatedChapter = updatedChapter.copy(
-                                // SY -->
-                                // If chapters match then mark new manga's chapters read/unread as old one
-                                read = prevChapter.read,
-                                // SY <--
-                                dateFetch = prevChapter.dateFetch,
-                                bookmark = prevChapter.bookmark,
-                                lastPageRead = prevChapter.lastPageRead,
-                            )
-                            // SY -->
-                            // KMK -->
-                            prevHistoryList[prevChapter.id]?.let { prevHistory ->
-                                // KMK <--
-                                historyUpdates += HistoryUpdate(
-                                    mangaChapter.id,
-                                    prevHistory.readAt ?: return@let,
-                                    prevHistory.readDuration,
-                                )
-                            }
-                            // SY <--
-                        }
+                    // SY -->
+                    val historyUpdates = mutableListOf<HistoryUpdate>()
+                    val prevHistoryList = getHistory.await(current.id)
+                        // SY <--
                         // KMK -->
-                        // If chapters which only present on new manga then mark read up to latest read chapter number
-                        else /* KMK <-- */ if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
-                            updatedChapter = updatedChapter.copy(read = true)
+                        .associateBy { it.chapterId }
+                    // KMK <--
+
+                    val updatedMangaChapters = mangaChapters.map { mangaChapter ->
+                        var updatedChapter = mangaChapter
+                        if (updatedChapter.isRecognizedNumber) {
+                            val prevChapter = prevMangaChapters
+                                .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
+
+                            if (prevChapter != null) {
+                                updatedChapter = updatedChapter.copy(
+                                    // SY -->
+                                    // If chapters match then mark new manga's chapters read/unread as old one
+                                    read = prevChapter.read,
+                                    // SY <--
+                                    dateFetch = prevChapter.dateFetch,
+                                    bookmark = prevChapter.bookmark,
+                                    lastPageRead = prevChapter.lastPageRead,
+                                )
+                                // SY -->
+                                // KMK -->
+                                prevHistoryList[prevChapter.id]?.let { prevHistory ->
+                                    // KMK <--
+                                    historyUpdates += HistoryUpdate(
+                                        mangaChapter.id,
+                                        prevHistory.readAt ?: return@let,
+                                        prevHistory.readDuration,
+                                    )
+                                }
+                                // SY <--
+                            }
+                            // KMK -->
+                            // If chapters which only present on new manga then mark read up to latest read chapter number
+                            else /* KMK <-- */ if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
+                                updatedChapter = updatedChapter.copy(read = true)
+                            }
+                        }
+
+                        updatedChapter
+                    }
+
+                    val chapterUpdates = updatedMangaChapters.map { it.toChapterUpdate() }
+                    updateChapter.awaitAll(chapterUpdates)
+                    // SY -->
+                    upsertHistory.awaitAll(historyUpdates)
+                    // SY <--
+                }
+
+                // Update categories
+                if (MigrationFlag.CATEGORY in flags) {
+                    val categoryIds = getCategories.await(current.id).map { it.id }
+                    setMangaCategories.await(target.id, categoryIds)
+                }
+
+                // Update track
+                // SY -->
+                if (MigrationFlag.TRACK in flags) {
+                    // SY <--
+                    getTracks.await(current.id).mapNotNull { track ->
+                        val updatedTrack = track.copy(mangaId = target.id)
+
+                        val service = enhancedServices
+                            .firstOrNull { it.isTrackFrom(updatedTrack, current, currentSource) }
+
+                        if (service != null) {
+                            service.migrateTrack(updatedTrack, target, targetSource)
+                        } else {
+                            updatedTrack
                         }
                     }
-
-                    updatedChapter
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { insertTrack.awaitAll(it) }
                 }
 
-                val chapterUpdates = updatedMangaChapters.map { it.toChapterUpdate() }
-                updateChapter.awaitAll(chapterUpdates)
-                // SY -->
-                upsertHistory.awaitAll(historyUpdates)
-                // SY <--
-            }
-
-            // Update categories
-            if (MigrationFlag.CATEGORY in flags) {
-                val categoryIds = getCategories.await(current.id).map { it.id }
-                setMangaCategories.await(target.id, categoryIds)
-            }
-
-            // Update track
-            // SY -->
-            if (MigrationFlag.TRACK in flags) {
-                // SY <--
-                getTracks.await(current.id).mapNotNull { track ->
-                    val updatedTrack = track.copy(mangaId = target.id)
-
-                    val service = enhancedServices
-                        .firstOrNull { it.isTrackFrom(updatedTrack, current, currentSource) }
-
-                    if (service != null) {
-                        service.migrateTrack(updatedTrack, target, targetSource)
-                    } else {
-                        updatedTrack
-                    }
+                // Delete downloaded
+                if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
+                    downloadManager.deleteManga(current, currentSource)
                 }
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { insertTrack.awaitAll(it) }
+
+                // Update custom cover (recheck if custom cover exists)
+                if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
+                    coverCache.setCustomCoverToCache(target, coverCache.getCustomCoverFile(current.id).inputStream())
+                }
+
+                val currentMangaUpdate = MangaUpdate(
+                    id = current.id,
+                    favorite = false,
+                    dateAdded = 0,
+                )
+                    .takeIf { replace }
+                val targetMangaUpdate = MangaUpdate(
+                    id = target.id,
+                    favorite = true,
+                    chapterFlags = current.chapterFlags
+                        // KMK -->
+                        .takeIf { MigrationFlag.EXTRA in flags },
+                    // KMK <--
+                    viewerFlags = current.viewerFlags
+                        // KMK -->
+                        .takeIf { MigrationFlag.EXTRA in flags },
+                    // KMK <--
+                    dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
+                    notes = if (MigrationFlag.NOTES in flags) current.notes else null,
+                )
+
+                updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
             }
-
-            // Delete downloaded
-            if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
-                downloadManager.deleteManga(current, currentSource)
-            }
-
-            // Update custom cover (recheck if custom cover exists)
-            if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
-                coverCache.setCustomCoverToCache(target, coverCache.getCustomCoverFile(current.id).inputStream())
-            }
-
-            val currentMangaUpdate = MangaUpdate(
-                id = current.id,
-                favorite = false,
-                dateAdded = 0,
-            )
-                .takeIf { replace }
-            val targetMangaUpdate = MangaUpdate(
-                id = target.id,
-                favorite = true,
-                chapterFlags = current.chapterFlags
-                    // KMK -->
-                    .takeIf { MigrationFlag.EXTRA in flags },
-                // KMK <--
-                viewerFlags = current.viewerFlags
-                    // KMK -->
-                    .takeIf { MigrationFlag.EXTRA in flags },
-                // KMK <--
-                dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
-                notes = if (MigrationFlag.NOTES in flags) current.notes else null,
-            )
-
-            updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
         } catch (e: Throwable) {
             if (e is CancellationException) {
                 throw e
