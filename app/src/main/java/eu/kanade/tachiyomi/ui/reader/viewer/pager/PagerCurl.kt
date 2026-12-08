@@ -16,6 +16,7 @@ import androidx.core.view.children
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.viewpager.widget.ViewPager
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.widget.ViewPagerAdapter
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -54,6 +55,10 @@ class PagerCurl(
     private var shotLeft: Bitmap? = null
     private var shotRight: Bitmap? = null
     private var dual = false
+
+    /** Whether each picture was taken with its page fully loaded, see [refresher]. */
+    private var loadedLeft = true
+    private var loadedRight = true
 
     /** Where the turning page's picture is, normalised: left, top, right, bottom. */
     private var pageBounds = FULL
@@ -168,6 +173,7 @@ class PagerCurl(
     }
 
     private fun hide() {
+        pager.removeCallbacks(refresher)
         if (!isActive && shotLeft == null) return
         isActive = false
         left = -1
@@ -186,16 +192,60 @@ class PagerCurl(
         return try {
             shotLeft = snapshot(leftView)
             shotRight = snapshot(rightView)
+            loadedLeft = isLoaded(leftView)
+            loadedRight = isLoaded(rightView)
             left = position
             dual = itemAt(position)?.second != null || itemAt(position + 1)?.second != null
-            // The page that turns away is the earlier one
-            val (earlier, later) = if (mirror) rightView to leftView else leftView to rightView
-            pageBounds = imageBounds(earlier) ?: imageBounds(later) ?: FULL
+            updateBounds(leftView, rightView)
+            pager.removeCallbacks(refresher)
+            if (!loadedLeft || !loadedRight) pager.postDelayed(refresher, REFRESH_INTERVAL)
             true
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Page curl snapshot" }
             false
         }
+    }
+
+    private fun updateBounds(leftView: View, rightView: View) {
+        // The page that turns away is the earlier one
+        val (earlier, later) = if (mirror) rightView to leftView else leftView to rightView
+        pageBounds = imageBounds(earlier) ?: imageBounds(later) ?: FULL
+    }
+
+    /**
+     * A page that was still loading when its picture was taken is pictured again once it has
+     * loaded, so a quick turn shows it as soon as it can instead of a blank page.
+     */
+    private val refresher = object : Runnable {
+        override fun run() {
+            if (left < 0 || (loadedLeft && loadedRight)) return
+            val leftView = viewAt(left)
+            val rightView = viewAt(left + 1)
+            try {
+                if (!loadedLeft && leftView != null && isLoaded(leftView)) {
+                    shotLeft = snapshot(leftView)
+                    loadedLeft = true
+                }
+                if (!loadedRight && rightView != null && isLoaded(rightView)) {
+                    shotRight = snapshot(rightView)
+                    loadedRight = true
+                }
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Page curl snapshot" }
+            }
+            if (leftView != null && rightView != null) updateBounds(leftView, rightView)
+            pager.invalidate()
+            if (!loadedLeft || !loadedRight) pager.postDelayed(this, REFRESH_INTERVAL)
+        }
+    }
+
+    /** Whether the page's picture is final: its image is showing, or its error is. */
+    private fun isLoaded(view: View): Boolean {
+        val holder = view as? PagerPageHolder ?: return true
+        if (holder.page.status is Page.State.Error) return true
+        findImage(holder)?.let { return it.isReady }
+        // An animated page has no tiled image view
+        return holder.page.status == Page.State.Ready
     }
 
     private fun viewAt(position: Int): View? {
@@ -323,6 +373,7 @@ class PagerCurl(
 
     private companion object {
         const val TURN_DURATION = 450L
+        const val REFRESH_INTERVAL = 80L
         val FULL = floatArrayOf(0f, 0f, 1f, 1f)
     }
 }
