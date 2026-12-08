@@ -213,6 +213,10 @@
     <string name="coverChooser_flag_compressed">Heavily compressed</string>
     <string name="coverChooser_nothingFound">No covers found</string>
     <string name="automatic_pageLayout">Automatic (two pages on wide screens)</string>
+    <string name="migrationKeepAlive_matching">Finding matches for migration (%1$d/%2$d)</string>
+    <string name="migrationKeepAlive_migrating">Migrating (%1$d/%2$d)</string>
+    <string name="migrationKeepAlive_matchingDone">Migration matches ready</string>
+    <string name="migrationKeepAlive_matchingDoneText">Found matches for %1$d of %2$d entries. Tap to review and migrate</string>
     <string name="action_findBestCover">Find best cover</string>
     <string name="action_findBestCovers">Find best covers</string>
     <string name="action_chooseCoverImage">Choose image</string>

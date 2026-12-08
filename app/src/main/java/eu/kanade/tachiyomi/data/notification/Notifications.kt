@@ -39,6 +39,8 @@ object Notifications {
     /** Tegaki: "Find best covers" on a library selection (progress on the library channel). */
     const val ID_BEST_COVER_PROGRESS = -110
     const val ID_BEST_COVER_DONE = -111
+    const val ID_MIGRATION_PROGRESS = -112
+    const val ID_MIGRATION_DONE = -113
     // KMK <--
     const val CHANNEL_LIBRARY_ERROR = "library_errors_channel"
     const val ID_LIBRARY_ERROR = -102
