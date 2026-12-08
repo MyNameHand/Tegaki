@@ -91,7 +91,10 @@ class CoverFinder(
             } catch (_: Exception) {
                 null
             }
-            if (bytes != null && bytes.isNotEmpty()) return target to bytes
+            if (bytes == null || bytes.isEmpty()) continue
+            // Tegaki: an "original" narrower than the reduced copy it stands in for is no original
+            if (target != url && CoverUrls.smallerThanReduced(url, bytes.inputStream().use(CoverUrls::widthOf))) continue
+            return target to bytes
         }
         return null
     }
