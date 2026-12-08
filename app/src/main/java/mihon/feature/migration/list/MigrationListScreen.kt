@@ -109,6 +109,9 @@ class MigrationListScreen(
             items = state.items,
             migrationComplete = state.migrationComplete,
             finishedCount = state.finishedCount,
+            // KMK -->
+            problemsSorted = state.problemsSorted,
+            // KMK <--
             onItemClick = {
                 navigator.push(MangaScreen(it.id, true))
             },
