@@ -1,5 +1,6 @@
 package mihon.feature.migration.list
 
+import android.app.Application
 import androidx.annotation.FloatRange
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -61,6 +62,9 @@ class MigrationListScreenModel(
     private val migrateManga: MigrateMangaUseCase = Injekt.get(),
     private val updateMangaFromRemote: UpdateMangaFromRemote = Injekt.get(),
     private val getFavorites: GetFavorites = Injekt.get(),
+    // KMK -->
+    private val context: Application = Injekt.get(),
+    // KMK <--
 ) : StateScreenModel<MigrationListScreenModel.State>(State()) {
 
     private val smartSearchEngine = SmartSourceSearchEngine(extraSearchQuery)
@@ -174,6 +178,30 @@ class MigrationListScreenModel(
             mutableMapOf()
         }
 
+        // KMK -->
+        // Keeps the app running if the user leaves while matching (see MigrationKeepAliveJob)
+        MigrationKeepAlive.update(context, MigrationKeepAlive.Progress(migrating = false, done = 0, total = mangas.size))
+        try {
+            matchAll(mangas, sources, load)
+        } finally {
+            if (migrateJob == null) {
+                if (currentCoroutineContext().isActive) {
+                    MigrationKeepAlive.matchingFinished(
+                        found = items.count { it.searchResult.value is SearchResult.Success },
+                        total = items.size,
+                    )
+                }
+                MigrationKeepAlive.update(context, null)
+            }
+        }
+    }
+
+    private suspend fun matchAll(
+        mangas: List<MigratingManga>,
+        sources: List<Source>,
+        load: MutableMap<Long, Int>,
+    ) {
+        // KMK <--
         for (manga in mangas) {
             // A trailing lone extra (26 -> 26.5) does not have to be matched; split parts do.
             val mustReach = MigrationTargetPicker.effectiveLatest(manga.latestChapter, manga.loneExtra)
@@ -277,6 +305,14 @@ class MigrationListScreenModel(
             }
 
             updateMigrationProgress()
+            // KMK -->
+            if (migrateJob == null) {
+                MigrationKeepAlive.update(
+                    context,
+                    MigrationKeepAlive.Progress(migrating = false, done = state.value.finishedCount, total = items.size),
+                )
+            }
+            // KMK <--
         }
     }
 
@@ -410,6 +446,9 @@ class MigrationListScreenModel(
         migrateJob = screenModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.Progress(0f)) }
             val items = items
+            // KMK -->
+            MigrationKeepAlive.update(context, MigrationKeepAlive.Progress(migrating = true, done = 0, total = items.size))
+            // KMK <--
             try {
                 items.forEachIndexed { index, manga ->
                     try {
@@ -442,12 +481,29 @@ class MigrationListScreenModel(
                     mutableState.update {
                         it.copy(dialog = Dialog.Progress((index.toFloat() / items.size).coerceAtMost(1f)))
                     }
+                    // KMK -->
+                    MigrationKeepAlive.update(
+                        context,
+                        MigrationKeepAlive.Progress(migrating = true, done = index + 1, total = items.size),
+                    )
+                    // KMK <--
                 }
 
                 navigateBack()
             } finally {
                 mutableState.update { it.copy(dialog = null) }
                 migrateJob = null
+                // KMK -->
+                val stillMatching = items.any { it.searchResult.value == SearchResult.Searching }
+                MigrationKeepAlive.update(
+                    context,
+                    if (stillMatching) {
+                        MigrationKeepAlive.Progress(migrating = false, done = state.value.finishedCount, total = items.size)
+                    } else {
+                        null
+                    },
+                )
+                // KMK <--
             }
         }
     }
@@ -506,6 +562,9 @@ class MigrationListScreenModel(
 
     override fun onDispose() {
         super.onDispose()
+        // KMK -->
+        MigrationKeepAlive.update(context, null)
+        // KMK <--
         items.forEach {
             it.migrationScope.cancel()
         }
