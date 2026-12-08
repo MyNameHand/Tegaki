@@ -151,4 +151,31 @@ class CoverPickerTest {
         )?.label shouldBe "source"
         CoverPicker.pickOver(emptyList(), null) shouldBe null
     }
+
+    @Test
+    fun `the old source's cover stands in for the new one's only when clearly sharper`() {
+        // Comix 400×600 against Atsumaru's 160 px poster stretched to 400×600
+        val old = cover("comix", CoverOrigin.CURRENT, width = 400, height = 600, detail = 400, quality = 85)
+        val stretched = cover("atsumaru", width = 400, height = 600, detail = 168, quality = null)
+        CoverPicker.sharperOf(stretched, old) shouldBe old
+
+        // About as sharp: the new source's own stays, as it lives as long as the entry
+        val close = cover("atsumaru", width = 400, height = 600, detail = 380, quality = null)
+        CoverPicker.sharperOf(close, old) shouldBe close
+
+        // Missing or not a cover on either side
+        CoverPicker.sharperOf(null, old) shouldBe old
+        CoverPicker.sharperOf(stretched, null) shouldBe stretched
+        CoverPicker.sharperOf(stretched, cover("banner", CoverOrigin.CURRENT, width = 1200, height = 400)) shouldBe stretched
+    }
+
+    @Test
+    fun `MangaDex and Comick are measured against the sharper stand-in`() {
+        val old = cover("comix", CoverOrigin.CURRENT, width = 400, height = 600, detail = 400, quality = 85)
+        val stretched = cover("atsumaru", width = 400, height = 600, detail = 168, quality = null)
+        val baseline = CoverPicker.sharperOf(stretched, old)
+        // A 250 px MangaDex cover would have beaten Atsumaru's, but not the Comix one
+        val mangaDex = cover("mangadex", CoverOrigin.MANGADEX, width = 250, height = 375, detail = 250)
+        CoverPicker.pickOver(listOf(mangaDex), baseline) shouldBe old
+    }
 }
