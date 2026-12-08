@@ -494,8 +494,13 @@ class MigrationListScreenModel(
                                 // SY <--
                             )
                             // KMK -->
-                            manga.coverJob?.join()
-                            applyCover(manga, target)
+                            // Tegaki: the entry has moved; if cancelled while its cover search
+                            // finishes, it still gets whatever cover is ready
+                            try {
+                                manga.coverJob?.join()
+                            } finally {
+                                applyCover(manga, target)
+                            }
                             // KMK <--
                         }
                     } catch (e: Exception) {
