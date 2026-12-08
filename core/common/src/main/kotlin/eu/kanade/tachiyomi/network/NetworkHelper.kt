@@ -162,7 +162,12 @@ import kotlin.random.Random
 
         // Use RandomAccessFile to write from specific position
         RandomAccessFile(outputFile, "rw").use { file ->
-            file.seek(startPosition)
+            // Tegaki: only a 206 continues the file; any other success is the whole file again
+            if (response.code == 206) {
+                file.seek(startPosition)
+            } else {
+                file.setLength(0)
+            }
             body.byteStream().use { input ->
                 val buffer = ByteArray(8 * 1024)
                 var bytesRead: Int
