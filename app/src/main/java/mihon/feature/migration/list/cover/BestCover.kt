@@ -81,9 +81,16 @@ class BestCover(
 
         val inPlaceOrigin = if (targetNow != null) CoverOrigin.MATCH else CoverOrigin.CURRENT
         val inPlace = found.firstOrNull { it.measure.origin == inPlaceOrigin }
+        // Tegaki: when migrating, the cover from the source being left stands in for the new
+        // source's own when clearly sharper
+        val baseline = if (targetNow != null) {
+            CoverPicker.sharperOf(inPlace?.measure, found.firstOrNull { it.measure.origin == CoverOrigin.CURRENT }?.measure)
+        } else {
+            inPlace?.measure
+        }
         val pick = CoverPicker.pickOver(
             found = found.map { it.measure }.filter { it.origin == CoverOrigin.MANGADEX || it.origin == CoverOrigin.COMICK },
-            inPlace = inPlace?.measure,
+            inPlace = baseline,
         )
         CoverChoice(candidates = found, picked = found.firstOrNull { it.measure == pick })
     }

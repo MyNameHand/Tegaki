@@ -230,7 +230,14 @@ class MangaCoverFetcher(
             }
             response.close()
         }
-        var response = newCall(address).await()
+        // Tegaki: a dead host (a source given up) throws instead of answering
+        var response = try {
+            newCall(address).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ownCover(address) ?: throw e
+        }
         // A cover from another site may be refused with a source's browser headers (Atsumaru's CDN
         // refuses cross-site image fetches): a link from before links noted their source, or one whose
         // noted source is gone. Ask once more without them; costs a request only when the cover failed.
@@ -246,6 +253,9 @@ class MangaCoverFetcher(
                 if (plain.isSuccessful) response.close().also { response = plain } else plain.close()
             }
         }
+        if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
+            ownCover(address)?.let { own -> response.close().also { response = own } }
+        }
         // KMK <--
         if (!response.isSuccessful && response.code != HTTP_NOT_MODIFIED) {
             response.close()
@@ -253,6 +263,28 @@ class MangaCoverFetcher(
         }
         return response
     }
+
+    // KMK -->
+    /**
+     * Tegaki: a cover link picked while migrating points at another site, often the source the
+     * entry left, which may since have gone. When it no longer loads, the entry's own cover from its
+     * own source is used instead. Null when there is no other cover to try or it failed too.
+     */
+    private suspend fun ownCover(failed: String): Response? {
+        val own = mangaCover.ogUrl?.takeIf { it.isNotBlank() && it != failed && it != url } ?: return null
+        val source = sourceLazy.value
+        val response = try {
+            (source?.client ?: callFactoryLazy.value).newCall(newRequest(own, headerSource = source)).await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return null
+        }
+        if (response.isSuccessful && response.body.contentType()?.type == "image") return response
+        response.close()
+        return null
+    }
+    // KMK <--
 
     // KMK -->
     private fun newCall(target: String): Call {
@@ -282,12 +314,13 @@ class MangaCoverFetcher(
     private fun newRequest(
         /* KMK --> */
         target: String,
-        withSourceHeaders: Boolean = true, /* KMK <-- */
+        withSourceHeaders: Boolean = true,
+        headerSource: HttpSource? = fetchSource, /* KMK <-- */
     ): Request {
         val request = Request.Builder().apply {
             url(/* KMK --> */ target /* KMK <-- */)
 
-            val sourceHeaders = /* KMK --> */ fetchSource?.headers?.takeIf { withSourceHeaders } /* KMK <-- */
+            val sourceHeaders = /* KMK --> */ headerSource?.headers?.takeIf { withSourceHeaders } /* KMK <-- */
             if (sourceHeaders != null) {
                 headers(sourceHeaders)
             }

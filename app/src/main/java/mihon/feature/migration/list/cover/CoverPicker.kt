@@ -88,6 +88,18 @@ object CoverPicker {
         return if (effectiveDetail(best) >= REPLACE_DETAIL * effectiveDetail(inPlace)) best else inPlace
     }
 
+    /**
+     * Tegaki: what a migrated entry shows if MangaDex and Comick have nothing better: [own], the new
+     * source's cover, unless [old] (the cover it had on the source it leaves) is clearly sharper,
+     * i.e. [own] has under [REPLACE_DETAIL] of its detail. Ties go to [own], which lives as long as the
+     * entry does; a link to [old] falls back to [own] when it stops loading (MangaCoverFetcher).
+     */
+    fun sharperOf(own: CoverMeasure?, old: CoverMeasure?): CoverMeasure? {
+        if (old == null || old.notACover) return own
+        if (own == null || own.notACover) return old
+        return if (effectiveDetail(own) < REPLACE_DETAIL * effectiveDetail(old)) old else own
+    }
+
     fun pick(candidates: List<CoverMeasure>): CoverMeasure? {
         if (candidates.isEmpty()) return null
         val usable = candidates.filterNot { it.notACover }.ifEmpty { candidates }
