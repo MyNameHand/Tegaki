@@ -24,15 +24,14 @@ Everything Komikku already does, plus:
 - **Spread across sources** — an option that sends each entry to the least-used of the selected sources that are up to date, so a big migration doesn't all land on one site.
 - **Runs in the background** — matching and migrating keep going when you switch to another app, with a progress notification; if matching finishes while you're away, a notification takes you back to the list.
 - **Problems first** — when matching ends, entries with no match, or only a source that's behind, move to the top of the list.
-- **Safe to cancel** — an entry that's mid-move when you cancel finishes moving, so nothing is left half on each source.
 
 ### Covers
-- **Best cover** — compares an entry's cover with MangaDex's and Comick's and uses theirs when it's as sharp; their images load reliably and outlive any reading site. Runs while migrating (with *Choose cover* to pick by hand), on one entry (cover → edit → *Find best cover*), or on a library selection (*Find best covers*). When migrating, the entry's current cover stays if it's clearly the sharpest. Covers you picked or set yourself are never replaced.
-- **Full-size covers** — loads the original image where a site serves a reduced copy (unless the "original" is actually smaller), and falls back to the source's own cover if a picked cover's link stops working.
+- **Best cover** — compares an entry's cover with MangaDex's and Comick's and uses theirs when it's as sharp; their images load reliably and outlive any reading site. Runs while migrating (with *Choose cover* to pick by hand), on one entry (cover → edit → *Find best cover*), or on a library selection (*Find best covers*). Covers you picked or set yourself are never replaced.
+- **Full-size covers** — loads the original image where a site serves a reduced copy.
 
 ### Library and browsing
-- **Priority-based scanlator filter** — set a per-manga priority order for scanlators so duplicate chapters are deduplicated down to your preferred scanlator's release; scanlators can also be hidden entirely. (Replaces the previous exclude-only system.) Based on [@AwkwardPeak7](https://github.com/AwkwardPeak7)'s Mihon PR [#2828](https://github.com/mihonapp/mihon/pull/2828).
-- **In-app WebView ad-blocker** — blocks ad/tracker requests, popunders, and redirects in the built-in WebView (using the HaGeZi Pro++ blocklist), so browsing ad-heavy source sites is far cleaner. Toggle it and manage the filter lists under **Settings → Browse → Ad-blocker**. (Network-level blocking; no cosmetic element-hiding.)
+- **Priority-based scanlator filter** — set a per-manga priority order for scanlators so duplicate chapters are deduplicated down to your preferred scanlator's release; scanlators can also be hidden entirely. Based on [@AwkwardPeak7](https://github.com/AwkwardPeak7)'s Mihon PR [#2828](https://github.com/mihonapp/mihon/pull/2828).
+- **In-app WebView ad-blocker** — blocks ad/tracker requests, popunders, and redirects in the built-in WebView (using the HaGeZi Pro++ blocklist). Toggle it and manage the filter lists under **Settings → Browse → Ad-blocker**. (Network-level blocking; no cosmetic element-hiding.)
 
 For the full base feature set, see the [upstream Komikku README](https://github.com/komikku-app/komikku#readme).
 
