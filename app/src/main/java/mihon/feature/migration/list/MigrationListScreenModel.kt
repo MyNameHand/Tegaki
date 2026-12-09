@@ -97,6 +97,21 @@ class MigrationListScreenModel(
 
     private var migrateJob: Job? = null
 
+    // KMK -->
+    /** Tegaki: saves the matches as they come, see [MigrationSession]. Not for single entries. */
+    private val session = MigrationSession(context, Injekt.get())
+    private val sessionIds = mangaIds.toList()
+    private val useSession = !runManually && sessionIds.size > 1
+    private val migrated: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    @Volatile
+    private var sessionEnded = false
+
+    // Set while the list is put back from the session (declared before init, which starts it)
+    private var restored = false
+    private var restoredCovers = emptyList<Pair<MigratingManga, String?>>()
+    // KMK <--
+
     init {
         screenModelScope.launchIO {
             // KMK -->
@@ -131,13 +146,66 @@ class MigrationListScreenModel(
                 }
                 .awaitAll()
                 .filterNotNull()
+                // KMK -->
+                .let { restoreSession(it) }
+            // KMK <--
             mutableState.update { it.copy(items = manga.toImmutableList()) }
+            // KMK -->
+            if (restored) {
+                restoredCovers.forEach { (item, coverUrl) ->
+                    val target = (item.searchResult.value as? SearchResult.Success)?.manga ?: return@forEach
+                    findCover(item, target, coverUrl)
+                }
+                restoredCovers = emptyList()
+                updateMigrationProgress()
+            }
+            // KMK <--
             // KMK -->
             if (runManually) return@launchIO
             // KMK <--
             runMigrations(manga)
         }
     }
+
+    // KMK -->
+    /**
+     * Tegaki: puts back the matches saved for these entries (see [MigrationSession]); entries that
+     * were skipped or migrated are left out, and those not matched yet are matched as usual.
+     */
+    private suspend fun restoreSession(items: List<MigratingManga>): List<MigratingManga> {
+        val saved = (if (useSession) session.load(sessionIds) else null) ?: return items
+        val covers = mutableListOf<Pair<MigratingManga, String?>>()
+        val kept = items.filter { item ->
+            val result = saved[item.manga.id] ?: return@filter true
+            val target = result.target?.let { getManga.await(it) }
+            when (result.kind) {
+                MigrationSession.Kind.Gone -> return@filter false
+                MigrationSession.Kind.NotFound -> item.searchResult.value = SearchResult.NotFound
+                MigrationSession.Kind.Matched -> if (target != null) {
+                    item.searchResult.value = target.toSuccessSearchResult(missingExtra = result.missingExtra)
+                    covers += item to result.coverUrl
+                }
+                MigrationSession.Kind.Behind -> if (target != null) {
+                    item.searchResult.value = target.toBehindSearchResult(currentLatest = result.currentLatest)
+                }
+            }
+            true
+        }
+        restored = true
+        restoredCovers = covers
+        return kept
+    }
+
+    private suspend fun saveSession() {
+        if (useSession && !sessionEnded) session.save(sessionIds, items, migrated)
+    }
+
+    /** The user is done with this list: its matches are not kept. */
+    fun endSession() {
+        sessionEnded = true
+        if (useSession) launchIO { session.clear() }
+    }
+    // KMK <--
 
     private suspend fun getChapterInfo(id: Long) = getChaptersByMangaId.await(id).let { chapters ->
         ChapterInfo(
@@ -177,6 +245,16 @@ class MigrationListScreenModel(
         } else {
             mutableMapOf()
         }
+        // KMK -->
+        // Matches put back from a saved session count as already moved
+        if (spreadAcrossSources) {
+            mangas.forEach { manga ->
+                val target = (manga.searchResult.value as? SearchResult.Success)?.manga ?: return@forEach
+                load.merge(target.source, 1, Int::plus)
+                load.merge(manga.manga.source, -1, Int::plus)
+            }
+        }
+        // KMK <--
 
         // KMK -->
         // Keeps the app running if the user leaves while matching (see MigrationKeepAliveJob)
@@ -359,8 +437,17 @@ class MigrationListScreenModel(
             )
         }
         if (items.isEmpty()) {
+            // KMK -->
+            endSession()
+            // KMK <--
             navigateBack()
+            // KMK -->
+            return
+            // KMK <--
         }
+        // KMK -->
+        saveSession()
+        // KMK <--
     }
 
     // KMK -->
@@ -500,7 +587,9 @@ class MigrationListScreenModel(
                                 manga.coverJob?.join()
                             } finally {
                                 applyCover(manga, target)
+                                migrated += manga.manga.id
                             }
+                            saveSession()
                             // KMK <--
                         }
                     } catch (e: Exception) {
@@ -518,6 +607,9 @@ class MigrationListScreenModel(
                     // KMK <--
                 }
 
+                // KMK -->
+                endSession()
+                // KMK <--
                 navigateBack()
             } finally {
                 mutableState.update { it.copy(dialog = null) }
@@ -647,7 +739,7 @@ class MigrationListScreenModel(
      * of [target] and the other up-to-date [matches], and MangaDex's (see [CoverPicker]). The entry
      * keeps a cover the user set on it, so none is looked for then.
      */
-    private fun findCover(item: MigratingManga, target: Manga) {
+    private fun findCover(item: MigratingManga, target: Manga, userCoverUrl: String? = null) {
         item.coverJob?.cancel()
         item.cover.value = null
         if (!pickBestCover || !bestCover.appliesTo(item.manga)) return
@@ -655,6 +747,13 @@ class MigrationListScreenModel(
         item.coverJob = item.migrationScope.launch {
             coverSemaphore.withPermit {
                 item.cover.value = bestCover.find(item.manga, item.source, target)
+                    // KMK -->
+                    ?.let { choice ->
+                        // A cover the user chose before the list was closed, when it is still found
+                        val chosen = userCoverUrl?.let { url -> choice.candidates.firstOrNull { it.measure.url == url } }
+                        if (chosen != null) choice.copy(picked = chosen, byUser = true) else choice
+                    }
+                // KMK <--
             }
         }
     }
@@ -665,6 +764,7 @@ class MigrationListScreenModel(
         val choice = item.cover.value ?: return
         val found = choice.candidates.firstOrNull { it.measure.url == url } ?: return
         item.cover.value = choice.copy(picked = found, byUser = true)
+        screenModelScope.launchIO { saveSession() }
     }
 
     fun openCoverChooser(mangaId: Long) {

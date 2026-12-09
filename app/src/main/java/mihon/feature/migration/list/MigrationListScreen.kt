@@ -157,7 +157,12 @@ class MigrationListScreen(
             MigrationListScreenModel.Dialog.Exit -> {
                 MigrationExitDialog(
                     onDismissRequest = screenModel::dismissDialog,
-                    exitMigration = navigator::pop,
+                    // KMK -->
+                    exitMigration = {
+                        screenModel.endSession()
+                        navigator.pop()
+                    },
+                    // KMK <--
                 )
             }
             // KMK -->
