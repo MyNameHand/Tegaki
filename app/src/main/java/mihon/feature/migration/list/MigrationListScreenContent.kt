@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -138,8 +139,13 @@ fun MigrationListScreenContent(
         // KMK -->
         // Tegaki: the entries that need a look were just brought to the top; show them
         val listState = rememberLazyListState()
+        // Once per sort: coming back from a manual search must not jump to the top again
+        var scrolledForSort by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(problemsSorted) {
-            if (problemsSorted > 0) listState.animateScrollToItem(0)
+            if (problemsSorted > scrolledForSort) {
+                scrolledForSort = problemsSorted
+                listState.animateScrollToItem(0)
+            }
         }
         // KMK <--
         FastScrollLazyColumn(
