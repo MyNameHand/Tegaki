@@ -22,7 +22,7 @@ Everything Komikku already does, plus:
 - **Never migrates to a source that is behind** — an automatic pick must have at least the chapters your entry has; if no selected source does, the entry stays where it is. The closest match is shown with what it's missing, and *Use anyway* accepts it.
 - **Matches the right series** — candidates are checked against every title the series is known by (the alternative titles in Comick, Comix and Bato descriptions) and must share its distinctive words, so romaji and English titles match each other and look-alike titles don't.
 - **Spread across sources** — an option that sends each entry to the least-used of the selected sources that are up to date, so a big migration doesn't all land on one site.
-- **Runs in the background** — matching and migrating keep going when you switch to another app, with a progress notification; if matching finishes while you're away, a notification takes you back to the list.
+- **Runs in the background** — matching and migrating keep going when you switch to another app, with a progress notification; if matching finishes while you're away, a notification takes you back to the list. Matches are saved as they're found, so if Android closes the app meanwhile, the list picks up where it left off.
 - **Problems first** — when matching ends, entries with no match, or only a source that's behind, move to the top of the list.
 - **Safe to cancel** — an entry that's mid-move when you cancel finishes moving, so nothing is left half on each source.
 
