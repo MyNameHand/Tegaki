@@ -39,6 +39,8 @@ class PagerCurl(
     private val enabled: () -> Boolean,
     /** The pager's item at a position: a page or pair of pages, or a chapter transition. */
     private val itemAt: (Int) -> Pair<Any, Any?>?,
+    /** Whether the pager shows two pages at a time, so every item turns about the spine. */
+    private val twoPages: () -> Boolean = { false },
 ) : Pager.Overlay {
 
     private val renderer by lazy {
@@ -195,7 +197,8 @@ class PagerCurl(
             loadedLeft = isLoaded(leftView)
             loadedRight = isLoaded(rightView)
             left = position
-            dual = itemAt(position)?.second != null || itemAt(position + 1)?.second != null
+            // A page on its own in two-page view sits on its side of the spread, so it turns the same way
+            dual = twoPages() || itemAt(position)?.second != null || itemAt(position + 1)?.second != null
             updateBounds(leftView, rightView)
             pager.removeCallbacks(refresher)
             if (!loadedLeft || !loadedRight) pager.postDelayed(refresher, REFRESH_INTERVAL)
@@ -239,13 +242,15 @@ class PagerCurl(
         }
     }
 
-    /** Whether the page's picture is final: its image is showing, or its error is. */
+    /**
+     * Whether the page's picture is final: its image is showing, or its error is. A page being
+     * Ready isn't enough: two pages are then still being joined into one image, which takes a
+     * moment, and a picture taken meanwhile would stay blank.
+     */
     private fun isLoaded(view: View): Boolean {
         val holder = view as? PagerPageHolder ?: return true
         if (holder.page.status is Page.State.Error) return true
-        findImage(holder)?.let { return it.isReady }
-        // An animated page has no tiled image view
-        return holder.page.status == Page.State.Ready
+        return holder.isImageShown
     }
 
     private fun viewAt(position: Int): View? {

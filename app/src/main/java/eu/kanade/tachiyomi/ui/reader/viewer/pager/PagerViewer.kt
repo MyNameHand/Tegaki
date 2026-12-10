@@ -72,6 +72,7 @@ abstract class PagerViewer(
             mirror = this is R2LPagerViewer,
             enabled = { config.pageCurl },
             itemAt = { adapter.joinedItems.getOrNull(it) },
+            twoPages = { config.doublePages },
         )
     } else {
         null

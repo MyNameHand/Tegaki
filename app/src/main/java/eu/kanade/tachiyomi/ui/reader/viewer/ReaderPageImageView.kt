@@ -80,8 +80,17 @@ open class ReaderPageImageView @JvmOverloads constructor(
      */
     var pageBackground: Drawable? = null
 
+    // KMK -->
+    /** Tegaki: whether the image set last has finished loading and is showing (for the page curl). */
+    var isImageShown = false
+        private set
+    // KMK <--
+
     @CallSuper
     open fun onImageLoaded() {
+        // KMK -->
+        isImageShown = true
+        // KMK <--
         onImageLoaded?.invoke()
         background = pageBackground
     }
@@ -155,6 +164,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     fun setImage(drawable: Drawable, config: Config) {
         this.config = config
+        // KMK -->
+        isImageShown = false
+        // KMK <--
         if (drawable is Animatable) {
             prepareAnimatedImageView()
             setAnimatedImage(drawable, config)
@@ -166,6 +178,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
 
     fun setImage(source: BufferedSource, isAnimated: Boolean, config: Config) {
         this.config = config
+        // KMK -->
+        isImageShown = false
+        // KMK <--
         if (isAnimated) {
             prepareAnimatedImageView()
             setAnimatedImage(source, config)
@@ -176,6 +191,9 @@ open class ReaderPageImageView @JvmOverloads constructor(
     }
 
     fun recycle() = pageView?.let {
+        // KMK -->
+        isImageShown = false
+        // KMK <--
         when (it) {
             is SubsamplingScaleImageView -> it.recycle()
             is AppCompatImageView -> it.dispose()

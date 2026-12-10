@@ -272,6 +272,9 @@ class PagerPageHolder(
     private fun mergePages(imageSource: BufferedSource, imageSource2: BufferedSource?): BufferedSource {
         // Handle adding a center margin to wide images if requested
         if (imageSource2 == null) {
+            // KMK -->
+            onItsSide(imageSource)?.let { return it }
+            // KMK <--
             return handleWideImage(imageSource)
         }
 
@@ -333,6 +336,32 @@ class PagerPageHolder(
             updateProgress(it)
         }
     }
+
+    // KMK -->
+    /**
+     * Tegaki: in two-page view, a page shown without a partner (the chapter's last page, or the one
+     * before a wide page) sits on its own side of the spread with the other half blank, as in a
+     * book, instead of alone in the middle. It takes the first page's side, so it turns from the
+     * spine like any other spread. Null for anything else: wide or animated pages, single-page view.
+     */
+    private fun onItsSide(imageSource: BufferedSource): BufferedSource? {
+        if (!viewer.config.doublePages || page.fullPage || page is InsertPage) return null
+        if (ImageUtil.isAnimatedAndSupported(imageSource) || ImageUtil.isWideImage(imageSource)) return null
+        val imageBitmap = try {
+            ImageDecoder.newInstance(imageSource.peek().inputStream())?.decode()
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Cannot decode image" }
+            null
+        } ?: return null
+        val blank = Bitmap.createBitmap(imageBitmap.width, imageBitmap.height, Bitmap.Config.ARGB_8888)
+        val isLTR = (viewer !is R2LPagerViewer) xor viewer.config.invertDoublePages
+        val centerMargin = calculateCenterMargin(imageBitmap.height, imageBitmap.height)
+        imageSource.close()
+        return ImageUtil.mergeBitmaps(imageBitmap, blank, isLTR, centerMargin, viewer.config.pageCanvasColor) {
+            updateProgress(it)
+        }.also { blank.recycle() }
+    }
+    // KMK <--
 
     private fun handleWideImage(imageSource: BufferedSource): BufferedSource {
         return if (
