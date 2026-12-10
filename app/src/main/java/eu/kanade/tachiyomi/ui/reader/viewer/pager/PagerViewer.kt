@@ -73,6 +73,7 @@ abstract class PagerViewer(
             enabled = { config.pageCurl },
             itemAt = { adapter.joinedItems.getOrNull(it) },
             twoPages = { config.doublePages },
+            waitForPages = { config.pageCurlWait },
         )
     } else {
         null
@@ -148,6 +149,7 @@ abstract class PagerViewer(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && curl != null) {
             pager.addOnPageChangeListener(curl.pageChangeListener)
             pager.overlay = curl
+            pager.canTurnTo = { position -> !config.pageCurl || !config.pageCurlWait || curl.isReady(position) }
         }
         // KMK <--
         pager.tapListener = { event ->

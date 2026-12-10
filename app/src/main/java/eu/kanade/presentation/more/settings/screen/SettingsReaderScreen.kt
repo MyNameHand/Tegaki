@@ -268,6 +268,9 @@ object SettingsReaderScreen : SearchableSettings {
         val landscapeZoomPref = readerPreferences.landscapeZoom()
         val pagedDisableZoomIn by pagedDisableZoomInPref.collectAsState()
         val landscapeZoom by landscapeZoomPref.collectAsState()
+        // KMK -->
+        val pageCurl by readerPreferences.pageCurlPager().collectAsState()
+        // KMK <--
         // KMK <--
 
         return Preference.PreferenceGroup(
@@ -325,6 +328,12 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(KMR.strings.pref_pageCurl),
                     subtitle = stringResource(KMR.strings.pref_pageCurl_summary),
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.pageCurlWait(),
+                    title = stringResource(KMR.strings.pref_pageCurlWait),
+                    subtitle = stringResource(KMR.strings.pref_pageCurlWait_summary),
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pageCurl,
                 ),
                 // KMK <--
                 // SY <--

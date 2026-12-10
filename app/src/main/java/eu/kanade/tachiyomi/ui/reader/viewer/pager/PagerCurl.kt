@@ -41,6 +41,8 @@ class PagerCurl(
     private val itemAt: (Int) -> Pair<Any, Any?>?,
     /** Whether the pager shows two pages at a time, so every item turns about the spine. */
     private val twoPages: () -> Boolean = { false },
+    /** Whether a page still loading can't be turned to (see [isReady]). */
+    private val waitForPages: () -> Boolean = { false },
 ) : Pager.Overlay {
 
     private val renderer by lazy {
@@ -134,6 +136,8 @@ class PagerCurl(
         val target = current + delta
         val count = pager.adapter?.count ?: 0
         if (target !in 0..<count || pager.width == 0) return false
+        // Not turned at all, rather than onto a page that isn't there yet
+        if (waitForPages() && !isReady(target)) return true
         val left = min(current, target)
         if (!capture(left)) return false
         val from = if (current == left) 0f else 1f
@@ -154,6 +158,16 @@ class PagerCurl(
             start()
         }
         return true
+    }
+
+    /**
+     * Whether the page at [position] can be turned to without showing blank: it has loaded (or
+     * failed, so its error shows). Past either end it's up to the pager.
+     */
+    fun isReady(position: Int): Boolean {
+        if (itemAt(position) == null) return true
+        val view = viewAt(position) ?: return false
+        return isLoaded(view)
     }
 
     /** Ends a running tap turn at once, landing on its page. */

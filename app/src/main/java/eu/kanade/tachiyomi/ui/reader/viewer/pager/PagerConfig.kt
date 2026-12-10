@@ -68,6 +68,9 @@ class PagerConfig(
     /** Tegaki: turn pages with a page curl (see [PagerCurl]). */
     var pageCurl = false
 
+    /** Tegaki: with the curl on, pages still loading can't be turned to. */
+    var pageCurlWait = false
+
     /** Tegaki: told when the page curl is switched on or off. */
     var pageCurlChangedListener: ((Boolean) -> Unit)? = null
     // KMK <--
@@ -209,6 +212,8 @@ class PagerConfig(
         // KMK -->
         readerPreferences.pageCurlPager()
             .register({ pageCurl = it }, { pageCurlChangedListener?.invoke(it) })
+        readerPreferences.pageCurlWait()
+            .register({ pageCurlWait = it })
         // KMK <--
 
         readerPreferences.pageLayout()

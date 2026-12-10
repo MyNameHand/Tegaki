@@ -6,8 +6,10 @@ import android.os.Parcelable
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.viewpager.widget.DirectionalViewPager
 import eu.kanade.tachiyomi.ui.reader.viewer.GestureDetectorWithLongTap
+import kotlin.math.abs
 
 /**
  * Pager implementation that listens for tap and long tap and allows temporarily disabling touch
@@ -53,6 +55,37 @@ open class Pager(
     }
 
     var overlay: Overlay? = null
+
+    /**
+     * Tegaki: whether the page at a position may be turned to now; a swipe toward one that may not
+     * doesn't move the pager at all. Null when every page may.
+     */
+    var canTurnTo: ((Int) -> Boolean)? = null
+
+    private val turnSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var swipeChecked = false
+    private var swipeBlocked = false
+
+    /** Decides, once a swipe has picked a direction, whether it may turn the page that way. */
+    private fun checkSwipe(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                swipeChecked = false
+                swipeBlocked = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val canTurnTo = canTurnTo ?: return
+                if (swipeChecked || !isSideways) return
+                val dx = ev.x - downX
+                if (abs(dx) <= turnSlop) return
+                swipeChecked = true
+                // A finger moving left brings in the page on the right
+                swipeBlocked = !canTurnTo(currentItem + if (dx < 0) 1 else -1)
+            }
+        }
+    }
 
     override fun dispatchDraw(canvas: Canvas) {
         val overlay = overlay
@@ -101,6 +134,7 @@ open class Pager(
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // KMK -->
         overlay?.onTouch(ev)
+        checkSwipe(ev)
         // KMK <--
         val handled = super.dispatchTouchEvent(ev)
         if (isGestureDetectorEnabled) {
@@ -114,6 +148,9 @@ open class Pager(
      * views manipulate [requestDisallowInterceptTouchEvent].
      */
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        // KMK -->
+        if (swipeBlocked) return false
+        // KMK <--
         return try {
             super.onInterceptTouchEvent(ev)
         } catch (e: IllegalArgumentException) {
@@ -126,6 +163,27 @@ open class Pager(
      * [requestDisallowInterceptTouchEvent].
      */
     override fun onTouchEvent(ev: MotionEvent): Boolean {
+        // KMK -->
+        if (swipeBlocked) {
+            when (ev.actionMasked) {
+                // Lifting the finger mustn't fling to the page; a turn already under way finishes
+                MotionEvent.ACTION_UP -> {
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    try {
+                        super.onTouchEvent(cancel)
+                    } catch (_: RuntimeException) {
+                    } finally {
+                        cancel.recycle()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> try {
+                    super.onTouchEvent(ev)
+                } catch (_: RuntimeException) {
+                }
+            }
+            return true
+        }
+        // KMK <--
         return try {
             super.onTouchEvent(ev)
         } catch (e: NullPointerException) {

@@ -220,6 +220,8 @@
     <string name="migrationKeepAlive_matchingDone">Migration matches ready</string>
     <string name="migrationKeepAlive_matchingDoneText">Found matches for %1$d of %2$d entries. Tap to review and migrate</string>
     <string name="pref_pageCurl_summary">Turn pages like paper, by dragging or tapping</string>
+    <string name="pref_pageCurlWait">Wait for pages to load</string>
+    <string name="pref_pageCurlWait_summary">With page curl, a page that is still loading can't be turned to, so a blank page never shows</string>
     <string name="pref_foldCover">Show cover when folded</string>
     <string name="pref_foldCover_summary">On foldables, folding the phone shut while reading shows the cover, like a closed book. Tap it to keep reading</string>
     <string name="action_findBestCover">Find best cover</string>

@@ -181,6 +181,13 @@ private fun PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
             label = stringResource(KMR.strings.pref_pageCurl),
             pref = screenModel.preferences.pageCurlPager(),
         )
+        val pageCurl by screenModel.preferences.pageCurlPager().collectAsState()
+        if (pageCurl) {
+            CheckboxItem(
+                label = stringResource(KMR.strings.pref_pageCurlWait),
+                pref = screenModel.preferences.pageCurlWait(),
+            )
+        }
     }
     // KMK <--
 
