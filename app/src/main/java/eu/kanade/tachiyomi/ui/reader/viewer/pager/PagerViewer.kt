@@ -125,11 +125,22 @@ abstract class PagerViewer(
         }
     }
 
+    // KMK -->
+    /**
+     * Tegaki: with the page curl on, two items are kept ready on each side instead of one, so quick
+     * turns in a row find the next page (or joined spread) already drawn rather than still loading.
+     */
+    private fun offscreenLimit(curl: Boolean) = if (curl) 2 else 1
+    // KMK <--
+
     init {
         pager.isVisible = false // Don't layout the pager yet
         pager.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         pager.isFocusable = false
-        pager.offscreenPageLimit = 1
+        // KMK -->
+        pager.offscreenPageLimit = offscreenLimit(config.pageCurl)
+        config.pageCurlChangedListener = { pager.offscreenPageLimit = offscreenLimit(it) }
+        // KMK <--
         pager.id = R.id.reader_pager
         pager.adapter = adapter
         pager.addOnPageChangeListener(pagerListener)
