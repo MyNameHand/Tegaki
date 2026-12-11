@@ -51,6 +51,9 @@ The page curl's geometry and shading are adapted from the curl in
 [Foldchiyomi](https://github.com/GarrettKK/Foldchiyomi). Tegaki ports it to Android's own runtime
 shaders; its MIT notice is kept in `PageCurl.kt`.
 
+Finding speech bubbles is adapted from Foldchiyomi's bubble zoom (Apache-2.0, in its copy of
+webgpuviewer).
+
 ## Disclaimer
 
 The developers of this application do not have any affiliation with the content providers available, and this application hosts zero content.

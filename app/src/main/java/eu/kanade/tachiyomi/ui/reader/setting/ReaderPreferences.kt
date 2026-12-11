@@ -27,6 +27,9 @@ class ReaderPreferences(
     /** Tegaki: with the page curl, don't turn onto a page that is still loading. */
     fun pageCurlWait() = preferenceStore.getBoolean("pref_page_curl_wait", false)
 
+    /** Tegaki: double-tap a speech bubble to enlarge it, in the paged readers (Android 9+). */
+    fun bubbleZoom() = preferenceStore.getBoolean("pref_bubble_zoom", false)
+
     /** Tegaki: show the manga's cover when a foldable is folded shut while reading. */
     fun foldCover() = preferenceStore.getBoolean("pref_fold_cover", false)
     // KMK <--

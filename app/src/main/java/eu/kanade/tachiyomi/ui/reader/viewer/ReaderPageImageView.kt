@@ -84,6 +84,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
     /** Tegaki: whether the image set last has finished loading and is showing (for the page curl). */
     var isImageShown = false
         private set
+
+    /** Tegaki: the view drawing a page that isn't animated (for the bubble zoom). */
+    val subsamplingView: SubsamplingScaleImageView?
+        get() = pageView as? SubsamplingScaleImageView
     // KMK <--
 
     @CallSuper

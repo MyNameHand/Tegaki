@@ -189,6 +189,12 @@ private fun PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
             )
         }
     }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_bubbleZoom),
+            pref = screenModel.preferences.bubbleZoom(),
+        )
+    }
     // KMK <--
 
     CheckboxItem(

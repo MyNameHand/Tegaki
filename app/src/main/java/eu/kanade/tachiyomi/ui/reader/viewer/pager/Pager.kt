@@ -56,6 +56,15 @@ open class Pager(
 
     var overlay: Overlay? = null
 
+    /** Tegaki: drawn over the pages, with first pick of touches, see [BubbleZoom]. */
+    interface TopLayer {
+        /** Whether a touch is this layer's; once it goes down as such, the pages see none of it. */
+        fun onTouch(ev: MotionEvent): Boolean
+        fun draw(canvas: Canvas)
+    }
+
+    var topLayer: TopLayer? = null
+
     /**
      * Tegaki: whether the page at a position may be turned to now; a swipe toward one that may not
      * doesn't move the pager at all. Null when every page may.
@@ -88,15 +97,13 @@ open class Pager(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        val overlay = overlay
-        if (overlay == null || !overlay.isActive) {
-            super.dispatchDraw(canvas)
-            return
-        }
-        // The canvas scrolls with the pages; the overlay stays put
+        val overlay = overlay?.takeIf { it.isActive }
+        if (overlay == null) super.dispatchDraw(canvas)
+        // The canvas scrolls with the pages; these stay put
         val save = canvas.save()
         canvas.translate(scrollX.toFloat(), scrollY.toFloat())
-        overlay.draw(canvas)
+        overlay?.draw(canvas)
+        topLayer?.draw(canvas)
         canvas.restoreToCount(save)
     }
     // KMK <--
@@ -133,6 +140,15 @@ open class Pager(
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         // KMK -->
+        if (topLayer?.onTouch(ev) == true) {
+            // Drop the first tap of a double tap, or it would still turn the page
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                gestureDetector.onTouchEvent(cancel)
+                cancel.recycle()
+            }
+            return true
+        }
         overlay?.onTouch(ev)
         checkSwipe(ev)
         // KMK <--

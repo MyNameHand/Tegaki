@@ -71,6 +71,9 @@ class PagerConfig(
     /** Tegaki: with the curl on, pages still loading can't be turned to. */
     var pageCurlWait = false
 
+    /** Tegaki: a double tap on a speech bubble enlarges it (see [BubbleZoom]). */
+    var bubbleZoom = false
+
     /** Tegaki: told when the page curl is switched on or off. */
     var pageCurlChangedListener: ((Boolean) -> Unit)? = null
     // KMK <--
@@ -214,6 +217,8 @@ class PagerConfig(
             .register({ pageCurl = it }, { pageCurlChangedListener?.invoke(it) })
         readerPreferences.pageCurlWait()
             .register({ pageCurlWait = it })
+        readerPreferences.bubbleZoom()
+            .register({ bubbleZoom = it }, { imagePropertyChangedListener?.invoke() })
         // KMK <--
 
         readerPreferences.pageLayout()

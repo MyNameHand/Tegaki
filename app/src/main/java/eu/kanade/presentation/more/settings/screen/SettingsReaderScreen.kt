@@ -335,6 +335,12 @@ object SettingsReaderScreen : SearchableSettings {
                     subtitle = stringResource(KMR.strings.pref_pageCurlWait_summary),
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pageCurl,
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.bubbleZoom(),
+                    title = stringResource(KMR.strings.pref_bubbleZoom),
+                    subtitle = stringResource(KMR.strings.pref_bubbleZoom_summary),
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+                ),
                 // KMK <--
                 // SY <--
                 Preference.PreferenceItem.SwitchPreference(

@@ -66,6 +66,17 @@ class PagerPageHolder(
 
     private val scope = MainScope()
 
+    // KMK -->
+    /** Tegaki: the file of the image shown, kept for the bubble zoom to enlarge parts of. */
+    var imageFile: Buffer? = null
+        private set
+
+    /** Tegaki: whether the image shown is a spread, of two pages or one on its side. */
+    @Volatile
+    var isJoined = false
+        private set
+    // KMK <--
+
     /**
      * Job for loading the page and processing changes to the page's status.
      */
@@ -181,6 +192,9 @@ class PagerPageHolder(
         val streamFn2 = extraPage?.stream
 
         try {
+            // KMK -->
+            isJoined = false
+            // KMK <--
             val (source, isAnimated, background) = withIOContext {
                 streamFn().buffered(16).use { source ->
                     // SY -->
@@ -207,6 +221,9 @@ class PagerPageHolder(
                 }
             }
             withUIContext {
+                // KMK -->
+                imageFile = if (viewer.config.bubbleZoom && !isAnimated) (source as? Buffer)?.clone() else null
+                // KMK <--
                 setImage(
                     source,
                     isAnimated,
@@ -331,6 +348,9 @@ class PagerPageHolder(
 
         imageSource.close()
         imageSource2.close()
+        // KMK -->
+        isJoined = true
+        // KMK <--
 
         return ImageUtil.mergeBitmaps(imageBitmap, imageBitmap2, isLTR, centerMargin, viewer.config.pageCanvasColor) {
             updateProgress(it)
@@ -357,6 +377,7 @@ class PagerPageHolder(
         val isLTR = (viewer !is R2LPagerViewer) xor viewer.config.invertDoublePages
         val centerMargin = calculateCenterMargin(imageBitmap.height, imageBitmap.height)
         imageSource.close()
+        isJoined = true
         return ImageUtil.mergeBitmaps(imageBitmap, blank, isLTR, centerMargin, viewer.config.pageCanvasColor) {
             updateProgress(it)
         }.also { blank.recycle() }

@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams
+import androidx.activity.OnBackPressedCallback
 import androidx.annotation.ColorInt
 import androidx.core.view.children
 import androidx.core.view.isGone
@@ -77,6 +78,28 @@ abstract class PagerViewer(
         )
     } else {
         null
+    }
+
+    /** Tegaki: enlarges speech bubbles, where Android can take a picture of the page (9+). */
+    private val bubbleZoom: BubbleZoom? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        BubbleZoom(
+            pager = pager,
+            scope = scope,
+            rightToLeft = this is R2LPagerViewer,
+            enabled = { config.bubbleZoom },
+            cropBorders = { config.imageCropBorders },
+            currentHolder = { (currentPage as? ReaderPage)?.let(::getPageHolder) },
+            onShown = { bubbleBack.isEnabled = it },
+        )
+    } else {
+        null
+    }
+
+    /** Tegaki: going back closes an open bubble first. */
+    private val bubbleBack: OnBackPressedCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) bubbleZoom?.close()
+        }
     }
     // KMK <--
 
@@ -151,6 +174,11 @@ abstract class PagerViewer(
             pager.overlay = curl
             pager.canTurnTo = { position -> !config.pageCurl || !config.pageCurlWait || curl.isReady(position) }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && bubbleZoom != null) {
+            pager.addOnPageChangeListener(bubbleZoom.pageChangeListener)
+            pager.topLayer = bubbleZoom
+            activity.onBackPressedDispatcher.addCallback(bubbleBack)
+        }
         // KMK <--
         pager.tapListener = { event ->
             val viewPosition = IntArray(2)
@@ -206,6 +234,8 @@ abstract class PagerViewer(
         super.destroy()
         // KMK -->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) curl?.destroy()
+        dropBubble()
+        bubbleBack.remove()
         // KMK <--
         scope.cancel()
     }
@@ -402,6 +432,9 @@ abstract class PagerViewer(
      * Moves to the page at the right.
      */
     protected open fun moveRight() {
+        // KMK -->
+        dropBubble()
+        // KMK <--
         if (pager.currentItem != adapter.count - 1) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
             if (holder != null && config.navigateToPan && holder.canPanRight()) {
@@ -416,6 +449,9 @@ abstract class PagerViewer(
      * Moves to the page at the left.
      */
     protected open fun moveLeft() {
+        // KMK -->
+        dropBubble()
+        // KMK <--
         if (pager.currentItem != 0) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
             if (holder != null && config.navigateToPan && holder.canPanLeft()) {
@@ -427,6 +463,10 @@ abstract class PagerViewer(
     }
 
     // KMK -->
+    private fun dropBubble() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) bubbleZoom?.drop()
+    }
+
     private fun turnWithCurl(delta: Int): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && curl?.turn(delta) == true
     // KMK <--
