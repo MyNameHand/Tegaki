@@ -8,7 +8,7 @@
 
 **Tegaki** is a personal fork of [Komikku](https://github.com/komikku-app/komikku), a free and open-source manga reader for Android — which is itself based on [Mihon](https://github.com/mihonapp/mihon) and [TachiyomiSY](https://github.com/jobobby04/TachiyomiSY).
 
-It adds a handful of personal features on top of Komikku, mostly around migrating between sources and covers. **It is not affiliated with or endorsed by the Komikku project.** For the official app, releases, documentation, and support, please go to [komikku-app/komikku](https://github.com/komikku-app/komikku).
+It adds a handful of personal features on top of Komikku, mostly around migrating between sources, covers, and reading on foldables. **It is not affiliated with or endorsed by the Komikku project.** For the official app, releases, documentation, and support, please go to [komikku-app/komikku](https://github.com/komikku-app/komikku).
 
 > **Note:** The added features in this fork were implemented with AI assistance (Claude Code).
 
@@ -28,6 +28,13 @@ Everything Komikku already does, plus:
 ### Covers
 - **Best cover** — compares an entry's cover with MangaDex's and Comick's and uses theirs when it's as sharp; their images load reliably and outlive any reading site. Runs while migrating (with *Choose cover* to pick by hand), on one entry (cover → edit → *Find best cover*), or on a library selection (*Find best covers*). Covers you picked or set yourself are never replaced.
 - **Full-size covers** — loads the original image where a site serves a reduced copy.
+
+### Reader
+- **Two pages on foldables and tablets** — the *Automatic* page layout shows two pages on any wide screen, so an unfolded foldable switches to two pages and folding goes back to one, keeping your place.
+- **Page curl** — pages turn like paper, following your finger or animating on a tap, for single pages and two-page spreads alike (Android 13+). It can wait for a page to load before turning to it, so a blank page never shows.
+- **Lone pages sit on their side** — in two-page view, a page with no partner stays on its side of the spread instead of moving to the middle.
+- **Cover when folded** — on foldables, folding the phone shut while reading shows the manga's cover, like a closed book; tap it to keep reading.
+- **Bubble zoom** — double-tap a speech bubble to enlarge it, sharpened from the full-size page; swipe down or up for the next or previous bubble (Android 9+).
 
 ### Library and browsing
 - **Priority-based scanlator filter** — set a per-manga priority order for scanlators so duplicate chapters are deduplicated down to your preferred scanlator's release; scanlators can also be hidden entirely. Based on [@AwkwardPeak7](https://github.com/AwkwardPeak7)'s Mihon PR [#2828](https://github.com/mihonapp/mihon/pull/2828).
