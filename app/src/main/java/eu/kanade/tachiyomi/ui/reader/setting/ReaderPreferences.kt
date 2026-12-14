@@ -32,6 +32,9 @@ class ReaderPreferences(
 
     /** Tegaki: show the manga's cover when a foldable is folded shut while reading. */
     fun foldCover() = preferenceStore.getBoolean("pref_fold_cover", false)
+
+    /** Tegaki: unfolding a foldable opens the book, and the spine shows while it's partly open. */
+    fun openingAnimation() = preferenceStore.getBoolean("pref_opening_animation", false)
     // KMK <--
 
     fun pageTransitionsWebtoon() = preferenceStore.getBoolean("pref_enable_transitions_webtoon_key", true)

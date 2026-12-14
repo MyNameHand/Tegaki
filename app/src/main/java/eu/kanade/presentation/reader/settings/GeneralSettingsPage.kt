@@ -111,6 +111,10 @@ internal fun GeneralPage(screenModel: ReaderSettingsScreenModel) {
             label = stringResource(KMR.strings.pref_foldCover),
             pref = screenModel.preferences.foldCover(),
         )
+        CheckboxItem(
+            label = stringResource(KMR.strings.pref_openingAnimation),
+            pref = screenModel.preferences.openingAnimation(),
+        )
     }
     // KMK <--
 

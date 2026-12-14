@@ -328,6 +328,7 @@ dependencies {
     implementation(androidx.splashscreen)
     implementation(androidx.recyclerview)
     implementation(androidx.viewpager)
+    implementation(androidx.window)
     implementation(androidx.profileinstaller)
 
     implementation(androidx.bundles.lifecycle)

@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -67,14 +69,17 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.manga.model.readingMode
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.presentation.reader.BookOpening
 import eu.kanade.presentation.reader.ChapterListDialog
 import eu.kanade.presentation.reader.DisplayRefreshHost
 import eu.kanade.presentation.reader.FoldCover
+import eu.kanade.presentation.reader.OpenSpread
 import eu.kanade.presentation.reader.OrientationSelectDialog
 import eu.kanade.presentation.reader.ReaderContentOverlay
 import eu.kanade.presentation.reader.ReaderPageActionsDialog
 import eu.kanade.presentation.reader.ReaderPageIndicator
 import eu.kanade.presentation.reader.ReadingModeSelectDialog
+import eu.kanade.presentation.reader.SpineShadow
 import eu.kanade.presentation.reader.appbars.NavBarType
 import eu.kanade.presentation.reader.appbars.ReaderAppBars
 import eu.kanade.presentation.reader.settings.ReaderSettingsDialog
@@ -104,6 +109,7 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
+import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.VerticalPagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
@@ -180,6 +186,9 @@ class ReaderActivity : BaseActivity() {
     // KMK -->
     /** Tegaki: the cover is shown over the reader because the phone was just folded shut. */
     private val foldCover = MutableStateFlow(false)
+
+    /** Tegaki: the book opening to play, once the reader is back unfolded; true with the cover. */
+    private val opening = MutableStateFlow<Boolean?>(null)
     // KMK <--
     private val preferences = Injekt.get<BasePreferences>()
 
@@ -245,6 +254,7 @@ class ReaderActivity : BaseActivity() {
         binding.setComposeOverlay()
         // KMK -->
         showFoldCoverIfFolded(savedInstanceState)
+        openIfUnfolded(savedInstanceState)
         // KMK <--
 
         if (viewModel.needsInit()) {
@@ -376,6 +386,19 @@ class ReaderActivity : BaseActivity() {
                     manga = state.manga,
                     onOpen = { foldCover.value = false },
                 )
+                val openingAnimation by readerPreferences.openingAnimation().collectAsState()
+                if (openingAnimation) {
+                    SpineShadow(twoPages = state.doublePages && state.viewer is PagerViewer)
+                }
+                val openingWithCover by opening.collectAsState()
+                openingWithCover?.let { withCover ->
+                    BookOpening(
+                        withCover = withCover,
+                        manga = state.manga,
+                        spread = ::openingSpread,
+                        onDone = { opening.value = null },
+                    )
+                }
                 // KMK <--
             }
 
@@ -977,6 +1000,61 @@ class ReaderActivity : BaseActivity() {
             foldCover.value = true
             setMenuVisibility(false)
         }
+    }
+
+    /**
+     * Tegaki: "Opening animation". The reader is recreated when a foldable unfolds, and the smallest
+     * screen width goes from a phone's to the inner screen's; see [showFoldCoverIfFolded].
+     */
+    private fun openIfUnfolded(savedInstanceState: Bundle?) {
+        savedInstanceState ?: return
+        if (!readerPreferences.openingAnimation().get() || isInMultiWindowMode || !hasHinge()) return
+        if (resources.configuration.smallestScreenWidthDp < WIDE_WINDOW_DP) return
+        val wasFolded = savedInstanceState.getInt(STATE_SMALLEST_WIDTH, WIDE_WINDOW_DP) < WIDE_WINDOW_DP
+        if (wasFolded) opening.value = savedInstanceState.getBoolean(STATE_FOLD_COVER, false)
+    }
+
+    /** Tegaki: the spread to open, once it shows; [OpenSpread.None] if the reader has no spread. */
+    private fun openingSpread(): OpenSpread? {
+        val viewer = viewModel.state.value.viewer ?: return null
+        if (viewer !is PagerViewer) return OpenSpread.None
+        val view = viewer.shownPageView() ?: return null
+        if (!viewer.config.doublePages || view.width == 0 || view.height == 0) return OpenSpread.None
+        val location = IntArray(2).also(view::getLocationInWindow)
+        val viewRect = androidx.compose.ui.geometry.Rect(
+            location[0].toFloat(),
+            location[1].toFloat(),
+            (location[0] + view.width).toFloat(),
+            (location[1] + view.height).toFloat(),
+        )
+        // The image itself, without the margins around it
+        val image = view.subsamplingView?.takeIf { it.isReady }
+        val corner = image?.sourceToViewCoord(0f, 0f)
+        val end = image?.let { it.sourceToViewCoord(it.sWidth.toFloat(), it.sHeight.toFloat()) }
+        val book = if (corner != null && end != null) {
+            androidx.compose.ui.geometry.Rect(
+                viewRect.left + maxOf(0f, corner.x),
+                viewRect.top + maxOf(0f, corner.y),
+                viewRect.left + minOf(view.width.toFloat(), end.x),
+                viewRect.top + minOf(view.height.toFloat(), end.y),
+            )
+        } else {
+            viewRect
+        }
+        val picture = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                val recording = android.graphics.Picture()
+                view.draw(recording.beginRecording(view.width, view.height))
+                recording.endRecording()
+                Bitmap.createBitmap(recording).asImageBitmap()
+            } catch (e: Exception) {
+                logcat(LogPriority.WARN, e) { "Opening animation picture" }
+                null
+            }
+        } else {
+            null
+        }
+        return OpenSpread(picture, viewRect, book, coverOnLeft = viewer is R2LPagerViewer)
     }
 
     private fun hasHinge(): Boolean =

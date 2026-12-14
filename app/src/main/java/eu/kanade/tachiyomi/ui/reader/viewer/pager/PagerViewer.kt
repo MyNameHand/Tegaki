@@ -252,6 +252,10 @@ abstract class PagerViewer(
         return pager
     }
 
+    /** Tegaki: the view of the page or spread being read, once its image shows. */
+    fun shownPageView(): PagerPageHolder? =
+        (currentPage as? ReaderPage)?.let(::getPageHolder)?.takeIf { it.isImageShown }
+
     /**
      * Returns the PagerPageHolder for the provided page
      */

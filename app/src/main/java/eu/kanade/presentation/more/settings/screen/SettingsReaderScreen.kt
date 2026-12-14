@@ -166,6 +166,14 @@ object SettingsReaderScreen : SearchableSettings {
                         LocalContext.current.packageManager
                             .hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.openingAnimation(),
+                    title = stringResource(KMR.strings.pref_openingAnimation),
+                    subtitle = stringResource(KMR.strings.pref_openingAnimation_summary),
+                    enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                        LocalContext.current.packageManager
+                            .hasSystemFeature(PackageManager.FEATURE_SENSOR_HINGE_ANGLE),
+                ),
                 // KMK <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.showPageNumber(),

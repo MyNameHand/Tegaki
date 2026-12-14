@@ -226,6 +226,8 @@
     <string name="pref_bubbleZoom_summary">Double-tap a speech bubble to enlarge it. Swipe down for the next one, up for the previous</string>
     <string name="pref_foldCover">Show cover when folded</string>
     <string name="pref_foldCover_summary">On foldables, folding the phone shut while reading shows the cover, like a closed book. Tap it to keep reading</string>
+    <string name="pref_openingAnimation">Opening animation</string>
+    <string name="pref_openingAnimation_summary">On foldables, unfolding the phone opens the book: the cover swings open and the page comes into focus. A shadow runs down the spine while the phone is partly open</string>
     <string name="action_findBestCover">Find best cover</string>
     <string name="action_findBestCovers">Find best covers</string>
     <string name="action_chooseCoverImage">Choose image</string>
