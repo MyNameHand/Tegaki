@@ -7,6 +7,7 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import androidx.core.animation.doOnEnd
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -221,6 +222,19 @@ class WebtoonRecyclerView @JvmOverloads constructor(
         }
 
         requestLayout()
+    }
+
+    /**
+     * Tegaki: drops any zoom and reads the height again on the next measure. Used when two columns
+     * switch on or off, since the strip is then twice the screen's height (or back to it).
+     */
+    fun resetForColumns() {
+        currentScale = DEFAULT_RATE
+        setScaleRate(DEFAULT_RATE)
+        x = 0f
+        y = 0f
+        layoutParams?.height = ViewGroup.LayoutParams.MATCH_PARENT
+        heightSet = false
     }
 
     fun onScaleBegin() {

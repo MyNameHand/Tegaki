@@ -266,6 +266,13 @@ private fun WebtoonViewerSettings(
     }
     // KMK <--
 
+    // Tegaki -->
+    CheckboxItem(
+        label = stringResource(KMR.strings.pref_webtoonTwoColumns),
+        pref = screenModel.preferences.webtoonTwoColumns(),
+    )
+    // Tegaki <--
+
     val webtoonSidePadding by screenModel.preferences.webtoonSidePadding().collectAsState()
     SliderItem(
         value = webtoonSidePadding,

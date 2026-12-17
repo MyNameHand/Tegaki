@@ -464,6 +464,13 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(KMR.strings.pref_smart_scale_long_strip_gap),
                 ),
                 // KMK <--
+                // Tegaki -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.webtoonTwoColumns(),
+                    title = stringResource(KMR.strings.pref_webtoonTwoColumns),
+                    subtitle = stringResource(KMR.strings.pref_webtoonTwoColumns_summary),
+                ),
+                // Tegaki <--
                 Preference.PreferenceItem.SliderPreference(
                     value = webtoonSidePadding,
                     valueRange = ReaderPreferences.let {

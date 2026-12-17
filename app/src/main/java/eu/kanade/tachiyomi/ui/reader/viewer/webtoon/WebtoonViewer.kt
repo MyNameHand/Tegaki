@@ -136,10 +136,15 @@ class WebtoonViewer(
             recycler.getLocationOnScreen(viewPosition)
             val viewPositionRelativeToWindow = IntArray(2)
             recycler.getLocationInWindow(viewPositionRelativeToWindow)
-            val pos = PointF(
-                (event.rawX - viewPosition[0] + viewPositionRelativeToWindow[0]) / recycler.width,
-                (event.rawY - viewPosition[1] + viewPositionRelativeToWindow[1]) / recycler.originalHeight,
-            )
+            val pos = if (frame.twoColumns) {
+                // Tegaki
+                frame.screenFraction(event.x, event.y)
+            } else {
+                PointF(
+                    (event.rawX - viewPosition[0] + viewPositionRelativeToWindow[0]) / recycler.width,
+                    (event.rawY - viewPosition[1] + viewPositionRelativeToWindow[1]) / recycler.originalHeight,
+                )
+            }
             when (config.navigator.getAction(pos)) {
                 NavigationRegion.MENU -> activity.toggleMenu()
                 NavigationRegion.NEXT, NavigationRegion.RIGHT -> scrollDown()
@@ -183,6 +188,8 @@ class WebtoonViewer(
 
             recycler.post {
                 recycler.doOnLayout doOnLayout@{
+                    // Tegaki: two columns are never zoomed
+                    if (frame.twoColumns) return@doOnLayout
                     val currentWidth = recycler.width
                     val currentHeight = recycler.originalHeight
                     if (currentWidth <= 0 || currentHeight <= 0) return@doOnLayout
@@ -210,6 +217,18 @@ class WebtoonViewer(
         config.zoomPropertyChangedListener = {
             frame.zoomOutDisabled = it
         }
+
+        // Tegaki -->
+        config.twoColumnsChangedListener = {
+            frame.twoColumnsEnabled = it
+        }
+
+        frame.twoColumnsChangedListener = { columns ->
+            refreshAdapter()
+            // Back to one column: put the smart scale back
+            if (!columns) config.webtoonScaleTypeChangedListener?.invoke(config.webtoonScaleType)
+        }
+        // Tegaki <--
 
         config.navigationModeChangedListener = {
             val showOnStart = config.navigationOverlayOnStart || config.forceNavigationOverlay
@@ -333,14 +352,23 @@ class WebtoonViewer(
         }
     }
 
+    // Tegaki -->
     /**
-     * Scrolls up by [scrollDistance].
+     * How far a tap or key scrolls. In two columns a screen holds twice the strip, so it moves on
+     * by nearly two heights, keeping a quarter of the right column's end at the top of the left.
+     */
+    private val tapScrollDistance: Int
+        get() = if (frame.twoColumns) frame.height * 7 / 4 else scrollDistance
+    // Tegaki <--
+
+    /**
+     * Scrolls up by [tapScrollDistance].
      */
     private fun scrollUp() {
         if (config.usePageTransitions) {
-            recycler.smoothScrollBy(0, -scrollDistance)
+            recycler.smoothScrollBy(0, -tapScrollDistance)
         } else {
-            recycler.scrollBy(0, -scrollDistance)
+            recycler.scrollBy(0, -tapScrollDistance)
         }
     }
 
@@ -383,9 +411,9 @@ class WebtoonViewer(
     private fun scrollDownBy() {
         // SY <--
         if (config.usePageTransitions) {
-            recycler.smoothScrollBy(0, scrollDistance)
+            recycler.smoothScrollBy(0, tapScrollDistance)
         } else {
-            recycler.scrollBy(0, scrollDistance)
+            recycler.scrollBy(0, tapScrollDistance)
         }
     }
 

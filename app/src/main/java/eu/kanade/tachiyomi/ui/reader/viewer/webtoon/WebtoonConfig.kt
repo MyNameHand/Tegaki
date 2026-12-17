@@ -54,6 +54,13 @@ class WebtoonConfig(
     var webtoonScaleTypeChangedListener: ((ReaderPreferences.WebtoonScaleType) -> Unit)? = null
     // KMK <--
 
+    // Tegaki -->
+    var twoColumns = false
+        private set
+
+    var twoColumnsChangedListener: ((Boolean) -> Unit)? = null
+    // Tegaki <--
+
     // SY -->
     var usePageTransitions = false
 
@@ -127,6 +134,11 @@ class WebtoonConfig(
                 { webtoonScaleTypeChangedListener?.invoke(it) },
             )
         // KMK <--
+
+        // Tegaki -->
+        readerPreferences.webtoonTwoColumns()
+            .register({ twoColumns = it }, { twoColumnsChangedListener?.invoke(it) })
+        // Tegaki <--
 
         readerPreferences.readerTheme().changes()
             .drop(1)

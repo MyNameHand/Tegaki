@@ -35,6 +35,9 @@ class ReaderPreferences(
 
     /** Tegaki: unfolding a foldable opens the book, and the spine shows while it's partly open. */
     fun openingAnimation() = preferenceStore.getBoolean("pref_opening_animation", false)
+
+    /** Tegaki: on wide screens the long strip runs down the left half and carries on down the right. */
+    fun webtoonTwoColumns() = preferenceStore.getBoolean("pref_webtoon_two_columns", false)
     // KMK <--
 
     fun pageTransitionsWebtoon() = preferenceStore.getBoolean("pref_enable_transitions_webtoon_key", true)
