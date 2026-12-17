@@ -35,6 +35,8 @@ Everything Komikku already does, plus:
 - **Lone pages sit on their side** — in two-page view, a page with no partner stays on its side of the spread instead of moving to the middle.
 - **Cover when folded** — on foldables, folding the phone shut while reading shows the manga's cover, like a closed book; tap it to keep reading.
 - **Bubble zoom** — double-tap a speech bubble to enlarge it, sharpened from the full-size page; swipe down or up for the next or previous bubble (Android 9+).
+- **Opening animation** — on foldables, unfolding the phone opens the book: the cover swings open and the page comes into focus, with a shadow down the spine while the phone is partly open.
+- **Two columns for long strips** — on unfolded foldables and tablets held sideways, a long strip runs down the left half and carries on at the top of the right.
 
 ### Library and browsing
 - **Priority-based scanlator filter** — set a per-manga priority order for scanlators so duplicate chapters are deduplicated down to your preferred scanlator's release; scanlators can also be hidden entirely. Based on [@AwkwardPeak7](https://github.com/AwkwardPeak7)'s Mihon PR [#2828](https://github.com/mihonapp/mihon/pull/2828).
