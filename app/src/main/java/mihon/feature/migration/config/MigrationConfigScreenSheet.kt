@@ -203,7 +203,7 @@ fun MigrationConfigScreenSheet(
                         if (isSingleEntry || !isSpreadAcrossSources) {
                             MigrationSheetSwitchItem(
                                 title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
-                                subtitle = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
+                                subtitle = stringResource(KMR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
                                 preference = preferences.migrationPrioritizeByChapters(),
                             )
                         }
