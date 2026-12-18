@@ -249,32 +249,14 @@ class PagerViewerAdapter(
                 joinedItems.reverse()
             }
         } else {
-            val pagedItems = mutableListOf<MutableList<ReaderPage?>>()
-            val otherItems = mutableListOf<ReaderItem>()
-            pagedItems.add(mutableListOf())
-
             // Step 1: segment the pages and transition pages
-            subItems.forEach { readerItem ->
-                when (readerItem) {
-                    is ReaderPage -> {
-                        if (pagedItems.last().isNotEmpty() &&
-                            pagedItems.last().last()?.chapter?.chapter?.id != readerItem.chapter.chapter.id
-                        ) {
-                            pagedItems.add(mutableListOf())
-                        }
-                        pagedItems.last().add(readerItem)
-                    }
-                    is ChapterTransition -> {
-                        otherItems.add(readerItem)
-                        pagedItems.add(mutableListOf())
-                    }
-                }
-            }
+            // Tegaki: each run of pages keeps the transition that follows it, see segmentForSpreads
+            val segments = segmentForSpreads(subItems)
 
             val subJoinedItems = mutableListOf<Pair<ReaderItem, ReaderItem?>>()
 
             // Step 2: run through each set of pages
-            pagedItems.forEach { items ->
+            segments.forEach { (items, transition) ->
                 items.forEach { it?.shiftedPage = false }
 
                 // Step 3: If pages have been shifted,
@@ -333,7 +315,7 @@ class PagerViewerAdapter(
                     subJoinedItems.addAll(items.chunked(2).map { Pair(it.first()!!, it.getOrNull(1)) })
                 }
 
-                otherItems.getOrNull(pagedItems.indexOf(items))?.let {
+                transition?.let {
                     subJoinedItems.add(Pair(it, null))
                 }
             }
@@ -395,4 +377,34 @@ class PagerViewerAdapter(
         }
     }
     // SY <--
+}
+
+/**
+ * Tegaki: splits [items] into the runs of pages that two-page view pairs up, each with the chapter
+ * transition that follows it (if any). A transition ends a run, and so does a change of chapter.
+ *
+ * Upstream found a run's transition with `pagedItems.indexOf(run)`, which compares the runs'
+ * contents: every empty run matched the first one, and a run started by a change of chapter (with
+ * no transition between) shifted every transition after it by one. At the end of the last
+ * chapter, with the previous chapter not loaded, the "previous chapter" transition showed up again
+ * after the "no next chapter" one, so swiping on from the end reached it.
+ */
+internal fun segmentForSpreads(items: List<ReaderItem>): List<Pair<MutableList<ReaderPage?>, ChapterTransition?>> {
+    val segments = mutableListOf<Pair<MutableList<ReaderPage?>, ChapterTransition?>>(mutableListOf<ReaderPage?>() to null)
+    items.forEach { item ->
+        when (item) {
+            is ReaderPage -> {
+                val pages = segments.last().first
+                if (pages.isNotEmpty() && pages.last()?.chapter?.chapter?.id != item.chapter.chapter.id) {
+                    segments.add(mutableListOf<ReaderPage?>() to null)
+                }
+                segments.last().first.add(item)
+            }
+            is ChapterTransition -> {
+                segments[segments.lastIndex] = segments.last().first to item
+                segments.add(mutableListOf<ReaderPage?>() to null)
+            }
+        }
+    }
+    return segments
 }
