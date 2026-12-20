@@ -51,6 +51,26 @@ class MissingChaptersTest {
         calculateChapterGap(99.0, -1.0) shouldBe 0
     }
 
+    // Tegaki -->
+    @Test
+    fun `countMissingBetween ignores an extra numbered behind chapters already in the list`() {
+        // 37, 36, 35, "ASMR Extra 3" (3.0), 34, 33, ... 1
+        val numbers = listOf(37.0, 36.0, 35.0, 3.0) + (34 downTo 1).map { it.toDouble() }
+        val present = numbers.presentChapterNumbers()
+        countMissingBetween(35, 3, present) shouldBe 0
+        countMissingBetween(3, 34, present) shouldBe 0
+    }
+
+    @Test
+    fun `countMissingBetween still counts chapters that are really absent`() {
+        val present = listOf(40.0, 3.0, 30.0, 29.0, 4.0).presentChapterNumbers()
+        countMissingBetween(40, 3, present) shouldBe 33 // 36 numbers from 4 to 39, minus 4, 29 and 30
+        countMissingBetween(40, 30, present) shouldBe 9
+        countMissingBetween(5, 0, present) shouldBe 2 // 1 and 2; 3 and 4 are present
+    }
+
+    // Tegaki <--
+
     private fun chapter(number: Double) = Chapter.create().copy(
         chapterNumber = number,
     )

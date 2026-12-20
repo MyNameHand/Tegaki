@@ -47,3 +47,22 @@ fun calculateChapterGap(higherChapterNumber: Double, lowerChapterNumber: Double)
     if (higherChapterNumber < 0.0 || lowerChapterNumber < 0.0) return 0
     return floor(higherChapterNumber).toInt() - floor(lowerChapterNumber).toInt() - 1
 }
+
+// Tegaki -->
+/** Whole chapter numbers that appear in the list, distinct and sorted, for [countMissingBetween]. */
+fun List<Double>.presentChapterNumbers(): List<Int> {
+    return filter { it >= 0.0 }.map { floor(it).toInt() }.distinct().sorted()
+}
+
+/**
+ * How many whole chapter numbers strictly between [lowerChapterNumber] and [higherChapterNumber] appear nowhere in
+ * [present]. Only those are really missing: an extra numbered from its title ("Extra 3" → 3) next to chapter 35
+ * isn't a 31-chapter gap when chapters 4–34 are all in the list.
+ */
+fun countMissingBetween(higherChapterNumber: Int, lowerChapterNumber: Int, present: List<Int>): Int {
+    if (higherChapterNumber - lowerChapterNumber <= 1) return 0
+    fun insertionPoint(n: Int) = present.binarySearch(n).let { if (it < 0) -it - 1 else it }
+    val presentBetween = insertionPoint(higherChapterNumber) - insertionPoint(lowerChapterNumber + 1)
+    return higherChapterNumber - lowerChapterNumber - 1 - presentBetween
+}
+// Tegaki <--

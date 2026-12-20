@@ -3,6 +3,7 @@ package mihon.domain.upcoming.interactor
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.coroutines.flow.Flow
+import tachiyomi.domain.chapter.interactor.GetHasUnreadAhead
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_HAS_UNREAD
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.MANGA_NON_COMPLETED
@@ -23,6 +24,10 @@ class GetUpcomingManga(
     private val libraryPreferences: LibraryPreferences = Injekt.get()
     private val getLibraryManga: GetLibraryManga = Injekt.get()
     // KMK <--
+
+    // Tegaki -->
+    private val getHasUnreadAhead: GetHasUnreadAhead = Injekt.get()
+    // Tegaki <--
 
     private val includedStatuses = setOf(
         SManga.ONGOING.toLong(),
@@ -57,7 +62,8 @@ class GetUpcomingManga(
 
                     MANGA_NON_COMPLETED in restrictions && it.manga.status.toInt() == SManga.COMPLETED -> false
 
-                    MANGA_HAS_UNREAD in restrictions && it.unreadCount != 0L -> false
+                    MANGA_HAS_UNREAD in restrictions && it.unreadCount != 0L &&
+                        getHasUnreadAhead.await(it.manga) -> false
 
                     MANGA_NON_READ in restrictions && it.totalChapters > 0L && !it.hasStarted -> false
 

@@ -130,8 +130,9 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.model.NoChaptersException
-import tachiyomi.domain.chapter.service.calculateChapterGap
+import tachiyomi.domain.chapter.service.countMissingBetween
 import tachiyomi.domain.chapter.service.getChapterSort
+import tachiyomi.domain.chapter.service.presentChapterNumbers
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.libraryUpdateError.interactor.DeleteLibraryUpdateErrors
 import tachiyomi.domain.libraryUpdateError.interactor.InsertLibraryUpdateErrors
@@ -2115,6 +2116,9 @@ class MangaScreenModel(
                     return@lazy processedChapters
                 }
 
+                // Tegaki: a gap only counts chapters that aren't anywhere in the list
+                val presentNumbers = chapters.map { it.chapter.chapterNumber }.presentChapterNumbers()
+
                 processedChapters.insertSeparators { before, after ->
                     val (lowerChapter, higherChapter) = if (manga.sortDescending()) {
                         after to before
@@ -2123,14 +2127,20 @@ class MangaScreenModel(
                     }
                     if (higherChapter == null) return@insertSeparators null
 
-                    if (lowerChapter == null) {
-                        floor(higherChapter.chapter.chapterNumber)
-                            .toInt()
-                            .minus(1)
-                            .coerceAtLeast(0)
-                    } else {
-                        calculateChapterGap(higherChapter.chapter, lowerChapter.chapter)
+                    // Tegaki -->
+                    val missing = when {
+                        lowerChapter == null ->
+                            countMissingBetween(floor(higherChapter.chapter.chapterNumber).toInt(), 0, presentNumbers)
+                        higherChapter.chapter.isRecognizedNumber && lowerChapter.chapter.isRecognizedNumber ->
+                            countMissingBetween(
+                                floor(higherChapter.chapter.chapterNumber).toInt(),
+                                floor(lowerChapter.chapter.chapterNumber).toInt(),
+                                presentNumbers,
+                            )
+                        else -> 0
                     }
+                    // Tegaki <--
+                    missing
                         .takeIf { it > 0 }
                         ?.let { missingCount ->
                             ChapterList.MissingCount(
