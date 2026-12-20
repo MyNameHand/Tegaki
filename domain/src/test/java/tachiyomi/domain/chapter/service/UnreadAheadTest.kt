@@ -47,9 +47,34 @@ class UnreadAheadTest {
         hasUnreadAhead(emptyList()) shouldBe false
     }
 
-    private fun chapter(order: Long, number: Double, read: Boolean) = Chapter.create().copy(
-        sourceOrder = order,
-        chapterNumber = number,
-        read = read,
-    )
+    @Test
+    fun `extras by title don't count even when numbered after your progress`() {
+        // Read up to 34, then the source posts "34.7: ASMR Extra 3"
+        val chapters = listOf(
+            chapter(0, 34.7, read = false, name = "Chapter 34.7: ASMR Extra 3"),
+            chapter(1, 34.0, read = true),
+        )
+        hasUnreadAhead(chapters) shouldBe false
+        hasUnreadAhead(listOf(chapter(0, 12.5, read = false, name = "Omake"), chapter(1, 12.0, read = true))) shouldBe
+            false
+        hasUnreadAhead(listOf(chapter(0, 12.5, read = false, name = "BONUS chapter"), chapter(1, 12.0, read = true))) shouldBe
+            false
+    }
+
+    @Test
+    fun `words that only contain extra still count`() {
+        val chapters = listOf(
+            chapter(0, 35.0, read = false, name = "Chapter 35: Extraordinary"),
+            chapter(1, 34.0, read = true),
+        )
+        hasUnreadAhead(chapters) shouldBe true
+    }
+
+    private fun chapter(order: Long, number: Double, read: Boolean, name: String = "Chapter $number") =
+        Chapter.create().copy(
+            sourceOrder = order,
+            chapterNumber = number,
+            read = read,
+            name = name,
+        )
 }
