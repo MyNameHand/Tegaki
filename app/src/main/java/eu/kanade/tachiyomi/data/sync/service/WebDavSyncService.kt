@@ -38,7 +38,10 @@ class WebDavSyncService(
     private class WebDavException(message: String?) : Exception(message)
 
     private val url: String = syncPreferences.webDavUrl().get().trim()
-    private val folder: String = syncPreferences.webDavFolder().get().trim('/')
+    private val folder: String = syncPreferences.webDavFolder()
+        // Tegaki: store the folder in use, so backups carry it and a later default change can't move it
+        .also { if (!it.isSet()) it.set(it.defaultValue()) }
+        .get().trim('/')
     private val username: String = syncPreferences.webDavUsername().get().trim()
     private val password: String = syncPreferences.webDavPassword().get()
     private val credentials: String = Credentials.basic(username, password)

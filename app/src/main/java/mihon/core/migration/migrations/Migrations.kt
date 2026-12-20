@@ -60,4 +60,7 @@ val migrations: List<Migration>
         ChapterUrlHashMigration(),
         // KMK <--
         InstallationIdMigration(),
+        // Tegaki -->
+        PinWebDavFolderMigration(),
+        // Tegaki <--
     )

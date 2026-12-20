@@ -20,10 +20,12 @@ class SyncPreferences(
     fun syncService() = preferenceStore.getInt("sync_service", 0)
 
     // KMK -->
-    fun webDavUrl() = preferenceStore.getString("connection_webdav_url", "")
+    fun webDavUrl() = preferenceStore.getString(WEBDAV_URL_KEY, "")
     fun webDavUsername() = preferenceStore.getString("connection_webdav_username", "")
     fun webDavPassword() = preferenceStore.getString("connection_webdav_password", "")
-    fun webDavFolder() = preferenceStore.getString("connection_webdav_folder", "komikku")
+    // Tegaki: new setups use "tegaki"; setups made under the old "komikku" default keep it (PinWebDavFolderMigration,
+    // PreferenceRestorer, WebDavSyncService pins the folder so backups always carry it)
+    fun webDavFolder() = preferenceStore.getString(WEBDAV_FOLDER_KEY, "tegaki")
     // KMK <--
 
     fun googleDriveAccessToken() = preferenceStore.getString(
@@ -117,4 +119,14 @@ class SyncPreferences(
         true,
     )
     // KMK <--
+
+    // Tegaki -->
+    companion object {
+        const val WEBDAV_URL_KEY = "connection_webdav_url"
+        const val WEBDAV_FOLDER_KEY = "connection_webdav_folder"
+
+        /** The folder every WebDAV setup used before Tegaki changed the default. */
+        const val LEGACY_WEBDAV_FOLDER = "komikku"
+    }
+    // Tegaki <--
 }

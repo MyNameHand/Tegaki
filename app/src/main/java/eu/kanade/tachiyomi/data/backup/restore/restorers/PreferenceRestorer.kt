@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -41,6 +42,9 @@ class PreferenceRestorer(
             preferenceStore,
             backupCategories,
         )
+        // Tegaki -->
+        pinLegacyWebDavFolder(preferences)
+        // Tegaki <--
 
         LibraryUpdateJob.setupTask(context)
         BackupCreateJob.setupTask(context)
@@ -48,6 +52,20 @@ class PreferenceRestorer(
         AppUpdateJob.setupTask(context)
         // KMK <--
     }
+
+    // Tegaki -->
+    /**
+     * Backups from Komikku or Tegaki 1.0.9 and earlier only hold the WebDAV folder if it was changed; left at its
+     * default it was "komikku". Keep such a setup on "komikku" rather than the new "tegaki" default.
+     */
+    private fun pinLegacyWebDavFolder(preferences: List<BackupPreference>) {
+        val keys = preferences.associate { it.key to it.value }
+        val url = (keys[SyncPreferences.WEBDAV_URL_KEY] as? StringPreferenceValue)?.value
+        if (!url.isNullOrBlank() && SyncPreferences.WEBDAV_FOLDER_KEY !in keys) {
+            preferenceStore.getString(SyncPreferences.WEBDAV_FOLDER_KEY).set(SyncPreferences.LEGACY_WEBDAV_FOLDER)
+        }
+    }
+    // Tegaki <--
 
     suspend fun restoreSource(preferences: List<BackupSourcePreferences>) {
         preferences.forEach {
