@@ -90,6 +90,7 @@ import tachiyomi.domain.chapter.interactor.UpdateChapter
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.service.getChapterSort
+import tachiyomi.domain.chapter.service.presentChapterNumbers
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.UpsertHistory
@@ -265,6 +266,9 @@ class ReaderViewModel @JvmOverloads constructor(
      * Chapter list for the active manga. It's retrieved lazily and should be accessed for the first
      * time in a background thread to avoid blocking the UI.
      */
+    // Tegaki: filled in with chapterList
+    private var presentChapterNumbers: List<Int> = emptyList()
+
     private val chapterList by lazy {
         val manga = manga!!
         // SY -->
@@ -290,6 +294,9 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val selectedChapter = chapters.find { it.id == chapterId }
             ?: error("Requested chapter of id $chapterId not found in chapter list")
+
+        // Tegaki: from before "skip read/filtered", so skipped chapters don't count as missing
+        presentChapterNumbers = chapters.map { it.chapterNumber }.presentChapterNumbers()
 
         val chaptersForReader = when {
             (readerPreferences.skipRead().get() || readerPreferences.skipFiltered().get()) -> {
@@ -542,6 +549,9 @@ class ReaderViewModel @JvmOverloads constructor(
             chapter,
             chapterList.getOrNull(chapterPos - 1),
             chapterList.getOrNull(chapterPos + 1),
+            // Tegaki -->
+            presentChapterNumbers,
+            // Tegaki <--
         )
 
         withUIContext {

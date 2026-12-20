@@ -65,4 +65,15 @@ fun countMissingBetween(higherChapterNumber: Int, lowerChapterNumber: Int, prese
     val presentBetween = insertionPoint(higherChapterNumber) - insertionPoint(lowerChapterNumber + 1)
     return higherChapterNumber - lowerChapterNumber - 1 - presentBetween
 }
+
+/** [calculateChapterGap], counting only chapters that appear nowhere in [present] (see [countMissingBetween]). */
+fun calculateChapterGap(higherChapter: Chapter?, lowerChapter: Chapter?, present: List<Int>): Int {
+    if (higherChapter == null || lowerChapter == null) return 0
+    if (!higherChapter.isRecognizedNumber || !lowerChapter.isRecognizedNumber) return 0
+    return countMissingBetween(
+        floor(higherChapter.chapterNumber).toInt(),
+        floor(lowerChapter.chapterNumber).toInt(),
+        present,
+    )
+}
 // Tegaki <--

@@ -5,14 +5,19 @@ sealed class ChapterTransition : ReaderItem {
     abstract val from: ReaderChapter
     abstract val to: ReaderChapter?
 
+    // Tegaki: see ViewerChapters.presentChapterNumbers
+    abstract val presentChapterNumbers: List<Int>
+
     class Prev(
         override val from: ReaderChapter,
         override val to: ReaderChapter?,
+        override val presentChapterNumbers: List<Int> = emptyList(),
     ) : ChapterTransition()
 
     class Next(
         override val from: ReaderChapter,
         override val to: ReaderChapter?,
+        override val presentChapterNumbers: List<Int> = emptyList(),
     ) : ChapterTransition()
 
     override fun equals(other: Any?): Boolean {

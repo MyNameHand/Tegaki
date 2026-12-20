@@ -4,6 +4,8 @@ data class ViewerChapters(
     val currChapter: ReaderChapter,
     val prevChapter: ReaderChapter?,
     val nextChapter: ReaderChapter?,
+    // Tegaki: whole chapter numbers in the entry's chapter list, so missing-chapter warnings skip what's there
+    val presentChapterNumbers: List<Int> = emptyList(),
 ) {
 
     fun ref() {

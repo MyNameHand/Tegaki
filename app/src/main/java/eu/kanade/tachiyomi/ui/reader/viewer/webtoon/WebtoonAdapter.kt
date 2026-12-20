@@ -45,15 +45,15 @@ class WebtoonAdapter(
         val newItems = mutableListOf<Any>()
 
         // Forces chapter transition if there is missing chapters
-        val prevHasMissingChapters = calculateChapterGap(chapters.currChapter, chapters.prevChapter) > 0
-        val nextHasMissingChapters = calculateChapterGap(chapters.nextChapter, chapters.currChapter) > 0
+        val prevHasMissingChapters = calculateChapterGap(chapters.currChapter, chapters.prevChapter, chapters.presentChapterNumbers) > 0
+        val nextHasMissingChapters = calculateChapterGap(chapters.nextChapter, chapters.currChapter, chapters.presentChapterNumbers) > 0
 
         // Add previous chapter pages and transition.
         chapters.prevChapter?.pages?.let(newItems::addAll)
 
         // Skip transition page if the chapter is loaded & current page is not a transition page
         if (prevHasMissingChapters || forceTransition || chapters.prevChapter?.state !is ReaderChapter.State.Loaded) {
-            newItems.add(ChapterTransition.Prev(chapters.currChapter, chapters.prevChapter))
+            newItems.add(ChapterTransition.Prev(chapters.currChapter, chapters.prevChapter, chapters.presentChapterNumbers))
         }
 
         // Add current chapter.
@@ -66,7 +66,7 @@ class WebtoonAdapter(
 
         // Add next chapter transition and pages.
         if (nextHasMissingChapters || forceTransition || chapters.nextChapter?.state !is ReaderChapter.State.Loaded) {
-            newItems.add(ChapterTransition.Next(chapters.currChapter, chapters.nextChapter))
+            newItems.add(ChapterTransition.Next(chapters.currChapter, chapters.nextChapter, chapters.presentChapterNumbers))
         }
 
         chapters.nextChapter?.pages?.let(newItems::addAll)
