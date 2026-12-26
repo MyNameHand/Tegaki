@@ -1,0 +1,16 @@
+-- Tegaki: the reading mode guessed from an entry's page shapes (see ReadingModeDetector).
+--
+-- Kept apart from mangas.viewer on purpose: the entry's own reading mode stays "Default" in its
+-- settings, and the guess only stands in for the global default while it does. Backed up under a
+-- Tegaki-only field, so other apps restoring the backup skip it.
+CREATE TABLE detected_reading_mode(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    reading_mode INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id) ON DELETE CASCADE
+);
+
+getByMangaId:
+SELECT reading_mode FROM detected_reading_mode WHERE manga_id = :mangaId;
+
+upsert:
+INSERT OR REPLACE INTO detected_reading_mode(manga_id, reading_mode) VALUES (:mangaId, :readingMode);

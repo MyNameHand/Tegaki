@@ -72,6 +72,11 @@ class MangaBackupCreator(
         mangaObject.scanlatorFilters = handler.awaitList {
             scanlator_filterQueries.getScanlatorFilterByMangaId(manga.id)
         }.map { BackupScanlatorFilter(it.scanlator, it.priority.toInt(), it.excluded == 1L) }
+        // Tegaki -->
+        mangaObject.detectedReadingMode = handler.awaitOneOrNull {
+            detected_reading_modeQueries.getByMangaId(manga.id)
+        }?.toInt()
+        // Tegaki <--
 
         if (options.chapters) {
             // Backup all the chapters

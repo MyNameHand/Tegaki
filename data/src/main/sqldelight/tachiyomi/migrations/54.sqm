@@ -1,0 +1,6 @@
+-- Tegaki: reading mode guessed from page shapes. See data/detected_reading_mode.sq.
+CREATE TABLE detected_reading_mode(
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    reading_mode INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id) ON DELETE CASCADE
+);

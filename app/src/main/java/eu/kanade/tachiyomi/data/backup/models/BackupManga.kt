@@ -53,6 +53,9 @@ class BackupManga(
     // numbering can never collide with them. (scanlatorFilters briefly occupied
     // 112 in backups made by Tegaki <= 1.14.2; those restore without filters.)
     @ProtoNumber(900) var scanlatorFilters: List<BackupScanlatorFilter> = emptyList(),
+    // Tegaki's block from 7000 up: far from every other app's ranges (Mihon 1-1xx, SY/Komikku 600s
+    // and 900s, J2K 800s), so another app picking the same number by chance is very unlikely.
+    @ProtoNumber(7000) var detectedReadingMode: Int? = null,
 
     // SY specific values
     @ProtoNumber(600) var mergedMangaReferences: List<BackupMergedMangaReference> = emptyList(),

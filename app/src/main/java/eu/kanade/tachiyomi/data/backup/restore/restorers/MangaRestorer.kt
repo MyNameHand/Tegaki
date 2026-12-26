@@ -111,6 +111,9 @@ class MangaRestorer(
                 tracks = backupManga.tracking,
                 scanlatorFilters = backupManga.scanlatorFilters,
                 legacyExcludedScanlators = backupManga.excludedScanlators,
+                // Tegaki -->
+                detectedReadingMode = backupManga.detectedReadingMode,
+                // Tegaki <--
                 // SY -->
                 mergedMangaReferences = backupManga.mergedMangaReferences,
                 flatMetadata = backupManga.flatMetadata,
@@ -371,6 +374,9 @@ class MangaRestorer(
         tracks: List<BackupTracking>,
         scanlatorFilters: List<BackupScanlatorFilter>,
         legacyExcludedScanlators: List<String>,
+        // Tegaki -->
+        detectedReadingMode: Int?,
+        // Tegaki <--
         // SY -->
         mergedMangaReferences: List<BackupMergedMangaReference>,
         flatMetadata: BackupFlatMetadata?,
@@ -382,6 +388,11 @@ class MangaRestorer(
         restoreTracking(manga, tracks)
         restoreHistory(manga, history)
         restoreScanlatorFilters(manga, scanlatorFilters, legacyExcludedScanlators)
+        // Tegaki -->
+        detectedReadingMode?.let { mode ->
+            handler.await { detected_reading_modeQueries.upsert(manga.id, mode.toLong()) }
+        }
+        // Tegaki <--
         updateManga.awaitUpdateFetchInterval(manga, now, currentFetchWindow)
         // SY -->
         restoreMergedMangaReferencesForManga(manga.id, mergedMangaReferences)

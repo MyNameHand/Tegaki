@@ -289,4 +289,7 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <!-- Tegaki -->
+    <string name="pref_detect_long_strip_from_pages">Detect long strip from page shape</string>
+    <string name="pref_detect_long_strip_from_pages_summary">When tags don\'t say, entries with tall, narrow pages open in long strip. Their own reading mode stays on Default</string>
 </resources>

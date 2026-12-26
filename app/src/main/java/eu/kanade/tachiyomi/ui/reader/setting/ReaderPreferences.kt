@@ -210,6 +210,10 @@ class ReaderPreferences(
 
     fun useAutoWebtoon() = preferenceStore.getBoolean("eh_use_auto_webtoon", true)
 
+    // Tegaki -->
+    fun detectLongStripFromPages() = preferenceStore.getBoolean("tegaki_detect_long_strip_from_pages", false)
+    // Tegaki <--
+
     fun continuousVerticalTappingByPage() = preferenceStore.getBoolean("continuous_vertical_tapping_by_page", false)
 
     fun cropBordersContinuousVertical() = preferenceStore.getBoolean("crop_borders_continues_vertical", false)

@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.chapter.model.toDbChapter
+import eu.kanade.domain.manga.interactor.DetectedReadingMode
 import eu.kanade.domain.manga.interactor.SetMangaViewerFlags
 import eu.kanade.domain.manga.model.readerOrientation
 import eu.kanade.domain.manga.model.readingMode
@@ -139,6 +140,9 @@ class ReaderViewModel @JvmOverloads constructor(
     private val getMergedReferencesById: GetMergedReferencesById = Injekt.get(),
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId = Injekt.get(),
     // SY <--
+    // Tegaki -->
+    private val detectedReadingModes: DetectedReadingMode = Injekt.get(),
+    // Tegaki <--
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(State())
@@ -268,6 +272,9 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     // Tegaki: filled in with chapterList
     private var presentChapterNumbers: List<Int> = emptyList()
+
+    /** Reading mode guessed from the entry's page shapes, see [ReadingModeDetector]. */
+    private var detectedReadingMode: Int? = null
 
     private val chapterList by lazy {
         val manga = manga!!
@@ -454,6 +461,9 @@ class ReaderViewModel @JvmOverloads constructor(
                     val relativeTime = uiPreferences.relativeTime().get()
                     val autoScrollFreq = readerPreferences.autoscrollInterval().get()
                     // SY <--
+                    // Tegaki --> before the manga is published, so the first viewer already uses it
+                    detectedReadingMode = detectedReadingModes.get(manga.id)
+                    // Tegaki <--
                     mutableState.update {
                         it.copy(
                             manga = manga,
@@ -488,13 +498,19 @@ class ReaderViewModel @JvmOverloads constructor(
                         // SY <--
                     )
 
+                    // Tegaki -->
+                    val initialChapter = chapterList.first { chapterId == it.chapter.id }
+                    // Tegaki <--
                     loadChapter(
                         loader!!,
-                        chapterList.first { chapterId == it.chapter.id },
+                        initialChapter,
                         // SY -->
                         page,
                         // SY <--
                     )
+                    // Tegaki -->
+                    detectReadingMode(initialChapter)
+                    // Tegaki <--
                     Result.success(true)
                 } else {
                     // Unlikely but okay
@@ -1019,6 +1035,9 @@ class ReaderViewModel @JvmOverloads constructor(
         return when {
             resolveDefault && readingMode == ReadingMode.DEFAULT && readerPreferences.useAutoWebtoon().get() -> {
                 manga.defaultReaderType(manga.mangaType(sourceName = sourceManager.get(manga.source)?.name))
+                    // Tegaki -->
+                    ?: detectedReadingMode?.takeIf { readerPreferences.detectLongStripFromPages().get() }
+                    // Tegaki <--
                     ?: default
             }
             resolveDefault && readingMode == ReadingMode.DEFAULT -> default
@@ -1026,6 +1045,52 @@ class ReaderViewModel @JvmOverloads constructor(
         }
         // SY <--
     }
+
+    // Tegaki -->
+    /**
+     * Whether the entry reads in long strip only because auto webtoon mode picked it (from tags, the
+     * source name or page shapes), with its own reading mode still "Default".
+     */
+    fun isAutoLongStrip(): Boolean {
+        val manga = manga ?: return false
+        if (!readerPreferences.useAutoWebtoon().get()) return false
+        if (ReadingMode.fromPreference(manga.readingMode.toInt()) != ReadingMode.DEFAULT) return false
+        val webtoon = ReadingMode.WEBTOON.flagValue
+        val fromTags = manga.defaultReaderType(manga.mangaType(sourceName = sourceManager.get(manga.source)?.name)) ==
+            webtoon
+        val fromPages = detectedReadingMode == webtoon && readerPreferences.detectLongStripFromPages().get()
+        return fromTags || fromPages
+    }
+
+    /**
+     * Measures the first pages read in [chapter] and, if they are long-strip shaped, remembers that
+     * for the entry and switches the open reader to long strip. Only runs while nothing else has
+     * decided: the entry's reading mode is "Default", and tags, the source name and the global
+     * default don't already give long strip. The entry's own reading mode is never written.
+     */
+    private fun detectReadingMode(chapter: ReaderChapter) {
+        val manga = manga ?: return
+        if (!readerPreferences.useAutoWebtoon().get() || !readerPreferences.detectLongStripFromPages().get()) return
+        if (ReadingMode.fromPreference(manga.readingMode.toInt()) != ReadingMode.DEFAULT) return
+        if (getMangaReadingMode() == ReadingMode.WEBTOON.flagValue) return
+        val pages = chapter.pages ?: return
+
+        viewModelScope.launchIO {
+            val sample = ReadingModeDetector.samplePages(pages, chapter.requestedPage)
+            val sizes = ReadingModeDetector.measure(sample)
+            if (!ReadingModeDetector.isLongStrip(sizes, sampled = sample.size)) return@launchIO
+            // The reader may have been closed or the mode changed while pages loaded
+            val current = this@ReaderViewModel.manga ?: return@launchIO
+            if (ReadingMode.fromPreference(current.readingMode.toInt()) != ReadingMode.DEFAULT) return@launchIO
+
+            detectedReadingModes.set(current.id, ReadingMode.WEBTOON.flagValue)
+            detectedReadingMode = ReadingMode.WEBTOON.flagValue
+            val currChapters = state.value.viewerChapters ?: return@launchIO
+            currChapters.currChapter.requestedPage = currChapters.currChapter.chapter.last_page_read
+            eventChannel.send(Event.ReloadViewer)
+        }
+    }
+    // Tegaki <--
 
     /**
      * Updates the viewer position for the open manga.
@@ -1541,6 +1606,9 @@ class ReaderViewModel @JvmOverloads constructor(
 
     sealed interface Event {
         data object ReloadViewerChapters : Event
+
+        // Tegaki: the resolved reading mode changed without the entry's own setting changing
+        data object ReloadViewer : Event
         data object PageChanged : Event
         data class SetOrientation(val orientation: Int) : Event
         data class SetCoverResult(val result: SetAsCoverResult) : Event

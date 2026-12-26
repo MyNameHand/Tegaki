@@ -665,6 +665,9 @@ object SettingsReaderScreen : SearchableSettings {
     @Composable
     private fun getForkSettingsGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
         val pageLayout by readerPreferences.pageLayout().collectAsState()
+        // Tegaki -->
+        val useAutoWebtoon by readerPreferences.useAutoWebtoon().collectAsState()
+        // Tegaki <--
         return Preference.PreferenceGroup(
             title = stringResource(SYMR.strings.pref_category_fork),
             preferenceItems = persistentListOf(
@@ -682,6 +685,14 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(SYMR.strings.auto_webtoon_mode),
                     subtitle = stringResource(SYMR.strings.auto_webtoon_mode_summary),
                 ),
+                // Tegaki -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.detectLongStripFromPages(),
+                    title = stringResource(KMR.strings.pref_detect_long_strip_from_pages),
+                    subtitle = stringResource(KMR.strings.pref_detect_long_strip_from_pages_summary),
+                    enabled = useAutoWebtoon,
+                ),
+                // Tegaki <--
                 Preference.PreferenceItem.MultiSelectListPreference(
                     preference = readerPreferences.readerBottomButtons(),
                     entries = ReaderBottomButton.entries
