@@ -109,7 +109,8 @@ class MangaRestorer(
                 backupCategories = backupCategories,
                 history = backupManga.history,
                 tracks = backupManga.tracking,
-                scanlatorFilters = backupManga.scanlatorFilters,
+                // Tegaki: backups from 1.0.9 and older carry the filters at the old number
+                scanlatorFilters = backupManga.scanlatorFilters.ifEmpty { backupManga.legacyScanlatorFilters },
                 legacyExcludedScanlators = backupManga.excludedScanlators,
                 // Tegaki -->
                 detectedReadingMode = backupManga.detectedReadingMode,

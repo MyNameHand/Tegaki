@@ -49,13 +49,17 @@ class BackupManga(
     @ProtoNumber(111) var initialized: Boolean = false,
     @ProtoNumber(112) var memo: ByteArray = JsonObjectEmptyBytes,
 
-    // Tegaki-specific values live in the 900+ range so upstream's sequential
-    // numbering can never collide with them. (scanlatorFilters briefly occupied
-    // 112 in backups made by Tegaki <= 1.14.2; those restore without filters.)
-    @ProtoNumber(900) var scanlatorFilters: List<BackupScanlatorFilter> = emptyList(),
-    // Tegaki's block from 7000 up: far from every other app's ranges (Mihon 1-1xx, SY/Komikku 600s
-    // and 900s, J2K 800s), so another app picking the same number by chance is very unlikely.
-    @ProtoNumber(7000) var detectedReadingMode: Int? = null,
+    // Tegaki-specific values live in the 7000+ block, far from every other app's ranges (Mihon
+    // 1-1xx, SY/Komikku 600s and 900s, J2K 800s), so another app picking the same number by chance
+    // is very unlikely.
+    @ProtoNumber(7000) var scanlatorFilters: List<BackupScanlatorFilter> = emptyList(),
+    @ProtoNumber(7001) var detectedReadingMode: Int? = null,
+
+    // Where Tegaki <= 1.0.9 wrote scanlatorFilters. Read only, so those backups keep their filters;
+    // drop it if Komikku ever uses 900 on manga (the merge conflict in this file will show it).
+    // (Before that, Tegaki <= 1.14.2 used 112; those backups restore without filters.)
+    @Deprecated("Read only, use scanlatorFilters")
+    @ProtoNumber(900) var legacyScanlatorFilters: List<BackupScanlatorFilter> = emptyList(),
 
     // SY specific values
     @ProtoNumber(600) var mergedMangaReferences: List<BackupMergedMangaReference> = emptyList(),
