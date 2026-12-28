@@ -210,7 +210,7 @@ private class MigrateDialogScreenModel(
                 if (applicable) add(it)
             }
         }
-        val selectedFlags = sourcePreference.migrationFlags().get()
+        val selectedFlags = sourcePreference.migrationFlags.get()
         mutableState.update {
             State(
                 current = current,
@@ -228,7 +228,7 @@ private class MigrateDialogScreenModel(
     /** Starts looking as soon as the dialog opens, so the pick is usually ready by the time it is confirmed. */
     private fun findCover(current: Manga, target: Manga) {
         coverJob?.cancel()
-        if (!sourcePreference.migrationPickBestCover().get() || !bestCover.appliesTo(current)) return
+        if (!sourcePreference.migrationPickBestCover.get() || !bestCover.appliesTo(current)) return
         mutableState.update { it.copy(cover = CoverChoice(searching = true)) }
         coverJob = screenModelScope.launch {
             val choice = try {
@@ -269,7 +269,7 @@ private class MigrateDialogScreenModel(
         val current = state.current ?: return
         val target = state.target ?: return
         // KMK -->
-        // sourcePreference.migrationFlags().set(state.selectedFlags)
+        // sourcePreference.migrationFlags.set(state.selectedFlags)
         // KMK <--
         mutableState.update { it.copy(isMigrating = true) }
         try {

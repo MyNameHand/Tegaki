@@ -13,8 +13,8 @@ class PinWebDavFolderMigration : Migration {
 
     override suspend fun invoke(migrationContext: MigrationContext): Boolean {
         val syncPreferences = migrationContext.get<SyncPreferences>() ?: return false
-        val folder = syncPreferences.webDavFolder()
-        if (syncPreferences.webDavUrl().get().isNotBlank() && !folder.isSet()) {
+        val folder = syncPreferences.webDavFolder
+        if (syncPreferences.webDavUrl.get().isNotBlank() && !folder.isSet()) {
             folder.set(SyncPreferences.LEGACY_WEBDAV_FOLDER)
         }
         return true

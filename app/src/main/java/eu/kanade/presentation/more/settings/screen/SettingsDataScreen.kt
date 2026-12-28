@@ -34,6 +34,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,8 +73,10 @@ import eu.kanade.tachiyomi.data.sync.service.GoogleDriveService
 import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogE
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -85,7 +89,6 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetFavorites
-import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.storage.service.StorageManager.Companion.allowAccessStorage
 import tachiyomi.domain.storage.service.StorageManager.Companion.directoryAccessible
 import tachiyomi.domain.storage.service.StoragePreferences
@@ -125,7 +128,7 @@ object SettingsDataScreen : SearchableSettings {
         val storagePreferences = Injekt.get<StoragePreferences>()
 
         val syncPreferences = remember { Injekt.get<SyncPreferences>() }
-        val syncService by syncPreferences.syncService().collectAsState()
+        val syncService by syncPreferences.syncService.collectAsState()
 
         return persistentListOf(
             getStorageLocationPref(storagePreferences = storagePreferences),
@@ -208,10 +211,10 @@ object SettingsDataScreen : SearchableSettings {
         storagePreferences: StoragePreferences,
     ): Preference.PreferenceItem.TextPreference {
         val context = LocalContext.current
-        val pickStorageLocation = storageLocationPicker(storagePreferences.baseStorageDirectory())
+        val pickStorageLocation = storageLocationPicker(storagePreferences.baseStorageDirectory)
 
         // KMK -->
-        val storagePref = storagePreferences.baseStorageDirectory()
+        val storagePref = storagePreferences.baseStorageDirectory
         // KMK <--
 
         return Preference.PreferenceItem.TextPreference(
@@ -236,7 +239,7 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
 
-        val lastAutoBackup by backupPreferences.lastAutoBackupTimestamp().collectAsState()
+        val lastAutoBackup by backupPreferences.lastAutoBackupTimestamp.collectAsState()
 
         val chooseBackup = rememberLauncherForActivityResult(
             object : ActivityResultContracts.GetContent() {
@@ -303,7 +306,7 @@ object SettingsDataScreen : SearchableSettings {
 
                 // Automatic backups
                 Preference.PreferenceItem.ListPreference(
-                    preference = backupPreferences.backupInterval(),
+                    preference = backupPreferences.backupInterval,
                     entries = persistentMapOf(
                         0 to stringResource(MR.strings.off),
                         1 to stringResource(MR.strings.update_1hour),
@@ -326,7 +329,7 @@ object SettingsDataScreen : SearchableSettings {
                 ),
                 // KMK -->
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = backupPreferences.showRestoringProgressBanner(),
+                    preference = backupPreferences.showRestoringProgressBanner,
                     title = stringResource(KMR.strings.pref_show_restoring_progress_banner),
                 ),
                 // KMK <--
@@ -404,7 +407,7 @@ object SettingsDataScreen : SearchableSettings {
                 ),
                 // SY <--
                 Preference.PreferenceItem.SwitchPreference(
-                    preference = libraryPreferences.autoClearChapterCache(),
+                    preference = libraryPreferences.autoClearChapterCache,
                     title = stringResource(MR.strings.pref_auto_clear_chapter_cache),
                 ),
             ),
@@ -414,7 +417,10 @@ object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getExportGroup(): Preference.PreferenceGroup {
         var showDialog by remember { mutableStateOf(false) }
-        var exportOptions by remember {
+        // KMK -->
+        // Saved, as Android can destroy the activity while the file picker is open
+        var exportOptions by rememberSaveable(stateSaver = exportOptionsSaver) {
+            // KMK <--
             mutableStateOf(
                 ExportOptions(
                     includeTitle = true,
@@ -427,27 +433,41 @@ object SettingsDataScreen : SearchableSettings {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val getFavorites = remember { Injekt.get<GetFavorites>() }
-        var favorites by remember { mutableStateOf<List<Manga>>(emptyList()) }
-        LaunchedEffect(Unit) {
-            favorites = getFavorites.await()
-        }
 
         val saveFileLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.CreateDocument("text/csv"),
+            // KMK -->
+            contract = CreateCsvDocument,
+            // KMK <--
         ) { uri ->
             uri?.let {
                 scope.launch {
-                    LibraryExporter.exportToCsv(
-                        context = context,
-                        uri = it,
-                        favorites = favorites,
-                        options = exportOptions,
-                        onExportComplete = {
-                            scope.launch(Dispatchers.Main) {
-                                context.toast(MR.strings.library_exported)
-                            }
-                        },
-                    )
+                    // KMK -->
+                    try {
+                        // KMK <--
+                        LibraryExporter.exportToCsv(
+                            context = context,
+                            uri = it,
+                            // KMK -->
+                            // Read now: a list loaded with the screen would still be empty if the activity was recreated
+                            // while the file picker was open
+                            favorites = getFavorites.await(),
+                            // KMK <--
+                            options = exportOptions,
+                            onExportComplete = {
+                                scope.launch(Dispatchers.Main) {
+                                    context.toast(MR.strings.library_exported)
+                                }
+                            },
+                        )
+                        // KMK -->
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // The storage can be full, or its provider can refuse to replace the file
+                        xLogE("Couldn't export the library", e)
+                        context.toast(KMR.strings.library_export_failed)
+                    }
+                    // KMK <--
                 }
             }
         }
@@ -473,6 +493,25 @@ object SettingsDataScreen : SearchableSettings {
             ),
         )
     }
+
+    // KMK -->
+    /**
+     * The file picker only lets a file be replaced when its type is one that was asked for, and Android gives a .csv
+     * file the older "text/comma-separated-values": without it, an earlier export is greyed out.
+     */
+    private object CreateCsvDocument : ActivityResultContracts.CreateDocument("text/csv") {
+        override fun createIntent(context: Context, input: String): Intent =
+            super.createIntent(context, input)
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/csv", "text/comma-separated-values"))
+    }
+    // KMK <--
+
+    // KMK -->
+    private val exportOptionsSaver = listSaver<ExportOptions, Boolean>(
+        save = { listOf(it.includeTitle, it.includeAuthor, it.includeArtist) },
+        restore = { ExportOptions(includeTitle = it[0], includeAuthor = it[1], includeArtist = it[2]) },
+    )
+    // KMK <--
 
     @Composable
     private fun ColumnSelectionDialog(
@@ -557,7 +596,7 @@ object SettingsDataScreen : SearchableSettings {
                 title = stringResource(SYMR.strings.pref_sync_service_category),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.ListPreference(
-                        preference = syncPreferences.syncService(),
+                        preference = syncPreferences.syncService,
                         entries = persistentMapOf(
                             SyncManager.SyncService.NONE.value to stringResource(MR.strings.off),
                             SyncManager.SyncService.SYNCYOMI.value to stringResource(SYMR.strings.syncyomi),
@@ -630,7 +669,7 @@ object SettingsDataScreen : SearchableSettings {
             getAutomaticSyncGroup(syncPreferences),
             // KMK -->
             Preference.PreferenceItem.SwitchPreference(
-                preference = syncPreferences.showSyncingProgressBanner(),
+                preference = syncPreferences.showSyncingProgressBanner,
                 title = stringResource(KMR.strings.pref_show_syncing_progress_banner),
             ),
             // KMK <--
@@ -724,7 +763,7 @@ object SettingsDataScreen : SearchableSettings {
 
         val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) {
             if (it.contents != null && it.contents.isNotEmpty()) {
-                syncPreferences.clientAPIKey().set(it.contents)
+                syncPreferences.clientAPIKey.set(it.contents)
             }
         }
         val context = LocalContext.current
@@ -739,7 +778,7 @@ object SettingsDataScreen : SearchableSettings {
 
         return listOf(
             Preference.PreferenceItem.EditTextPreference(
-                preference = syncPreferences.clientHost(),
+                preference = syncPreferences.clientHost,
                 title = stringResource(SYMR.strings.pref_sync_host),
                 subtitle = stringResource(SYMR.strings.pref_sync_host_summ),
                 onValueChanged = { newValue ->
@@ -747,7 +786,7 @@ object SettingsDataScreen : SearchableSettings {
                         // Trim spaces at the beginning and end, then remove trailing slash if present
                         val trimmedValue = newValue.trim()
                         val modifiedValue = trimmedValue.trimEnd { it == '/' }
-                        syncPreferences.clientHost().set(modifiedValue)
+                        syncPreferences.clientHost.set(modifiedValue)
                     }
                     true
                 },
@@ -755,13 +794,13 @@ object SettingsDataScreen : SearchableSettings {
             Preference.PreferenceItem.CustomPreference(
                 title = stringResource(SYMR.strings.pref_sync_api_key),
             ) {
-                val values by syncPreferences.clientAPIKey().collectAsState()
+                val values by syncPreferences.clientAPIKey.collectAsState()
                 EditTextPreferenceWidget(
                     title = stringResource(SYMR.strings.pref_sync_api_key),
                     subtitle = stringResource(SYMR.strings.pref_sync_api_key_summ),
                     onConfirm = {
                         scope.launch {
-                            syncPreferences.clientAPIKey().set(it)
+                            syncPreferences.clientAPIKey.set(it)
                         }
                         true
                     },
@@ -790,23 +829,23 @@ object SettingsDataScreen : SearchableSettings {
 
         return listOf(
             Preference.PreferenceItem.EditTextPreference(
-                preference = syncPreferences.webDavUrl(),
+                preference = syncPreferences.webDavUrl,
                 title = stringResource(KMR.strings.pref_webdav_url),
                 subtitle = stringResource(KMR.strings.pref_webdav_url_summ),
                 onValueChanged = { newValue ->
                     scope.launch {
-                        syncPreferences.webDavUrl().set(newValue.trim())
+                        syncPreferences.webDavUrl.set(newValue.trim())
                     }
                     true
                 },
             ),
             Preference.PreferenceItem.EditTextPreference(
-                preference = syncPreferences.webDavUsername(),
+                preference = syncPreferences.webDavUsername,
                 title = stringResource(KMR.strings.pref_webdav_username),
                 subtitle = stringResource(KMR.strings.pref_webdav_username_summ),
                 onValueChanged = { newValue ->
                     scope.launch {
-                        syncPreferences.webDavUsername().set(newValue.trim())
+                        syncPreferences.webDavUsername.set(newValue.trim())
                     }
                     true
                 },
@@ -819,7 +858,7 @@ object SettingsDataScreen : SearchableSettings {
                         onReturnPassword = { password ->
                             dialogOpen = false
                             scope.launch {
-                                syncPreferences.webDavPassword().set(password.replace("\n", ""))
+                                syncPreferences.webDavPassword.set(password.replace("\n", ""))
                             }
                         },
                         title = KMR.strings.pref_webdav_password,
@@ -834,12 +873,12 @@ object SettingsDataScreen : SearchableSettings {
                 )
             },
             Preference.PreferenceItem.EditTextPreference(
-                preference = syncPreferences.webDavFolder(),
+                preference = syncPreferences.webDavFolder,
                 title = stringResource(KMR.strings.pref_webdav_folder),
                 subtitle = stringResource(KMR.strings.pref_webdav_folder_summ),
                 onValueChanged = { newValue ->
                     scope.launch {
-                        syncPreferences.webDavFolder().set(newValue.trim())
+                        syncPreferences.webDavFolder.set(newValue.trim())
                     }
                     true
                 },
@@ -883,8 +922,8 @@ object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getAutomaticSyncGroup(syncPreferences: SyncPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
-        val syncIntervalPref = syncPreferences.syncInterval()
-        val lastSync by syncPreferences.lastSyncTimestamp().collectAsState()
+        val syncIntervalPref = syncPreferences.syncInterval
+        val lastSync by syncPreferences.lastSyncTimestamp.collectAsState()
 
         return Preference.PreferenceGroup(
             title = stringResource(SYMR.strings.pref_sync_automatic_category),

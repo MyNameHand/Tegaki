@@ -47,9 +47,9 @@ object WebViewAdblock {
     @Volatile
     private var loadedKey: String = ""
 
-    private fun enabled(): Boolean = sourcePreferences.webViewAdblockEnabled().get()
+    private fun enabled(): Boolean = sourcePreferences.webViewAdblockEnabled.get()
 
-    private fun filterUrls(): List<String> = sourcePreferences.webViewAdblockFilterUrls().get()
+    private fun filterUrls(): List<String> = sourcePreferences.webViewAdblockFilterUrls.get()
         .map { it.trim() }
         .filter { it.startsWith("http://") || it.startsWith("https://") }
         .sorted()

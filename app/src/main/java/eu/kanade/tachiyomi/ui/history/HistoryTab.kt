@@ -39,7 +39,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import mihon.feature.migration.dialog.MigrateMangaDialog
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
@@ -76,7 +75,7 @@ data object HistoryTab : Tab {
     override fun isEnabled(): Boolean {
         val scope = rememberCoroutineScope()
         return remember {
-            Injekt.get<UiPreferences>().showNavHistory().asState(scope)
+            Injekt.get<UiPreferences>().showNavHistory.asState(scope)
         }.value
     }
     // SY <--
@@ -89,7 +88,7 @@ data object HistoryTab : Tab {
         val state by screenModel.state.collectAsState()
         // KMK -->
         val settingsScreenModel = rememberScreenModel { HistorySettingsScreenModel() }
-        val usePanoramaCover by settingsScreenModel.historyPreferences.usePanoramaCover().collectAsState()
+        val usePanoramaCover by settingsScreenModel.historyPreferences.usePanoramaCover.collectAsState()
         // KMK <--
 
         HistoryScreen(
@@ -183,7 +182,9 @@ data object HistoryTab : Tab {
 
                 // AM (DISCORD) -->
                 with(DiscordRPCService) {
-                    discordScope.launchIO { setScreen(context, DiscordScreen.HISTORY) }
+                    // KMK -->
+                    requestScreen(context, DiscordScreen.HISTORY)
+                    // KMK <--
                 }
                 // <-- AM (DISCORD)
             }

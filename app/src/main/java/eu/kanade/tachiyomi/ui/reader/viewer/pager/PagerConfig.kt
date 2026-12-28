@@ -81,7 +81,7 @@ class PagerConfig(
     var shiftDoublePage = false
 
     var doublePages =
-        readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !readerPreferences.dualPageSplitPaged().get()
+        readerPreferences.pageLayout.get() == PageLayout.DOUBLE_PAGES && !readerPreferences.dualPageSplitPaged.get()
         set(value) {
             field = value
             if (!value) {
@@ -91,7 +91,7 @@ class PagerConfig(
 
     var invertDoublePages = false
 
-    var autoDoublePages = readerPreferences.pageLayout().get() == PageLayout.AUTOMATIC
+    var autoDoublePages = readerPreferences.pageLayout.get() == PageLayout.AUTOMATIC
 
     @ColorInt
     var pageCanvasColor = Color.WHITE
@@ -100,7 +100,7 @@ class PagerConfig(
     // SY <--
 
     init {
-        readerPreferences.readerTheme()
+        readerPreferences.readerTheme
             .register(
                 {
                     // SY -->
@@ -117,45 +117,45 @@ class PagerConfig(
                 },
             )
 
-        readerPreferences.imageScaleType()
+        readerPreferences.imageScaleType
             .register({ imageScaleType = it }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.zoomStart()
+        readerPreferences.zoomStart
             .register({ zoomTypeFromPreference(it) }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.cropBorders()
+        readerPreferences.cropBorders
             .register({ imageCropBorders = it }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.navigateToPan()
+        readerPreferences.navigateToPan
             .register({ navigateToPan = it })
 
-        readerPreferences.landscapeZoom()
+        readerPreferences.landscapeZoom
             .register({ landscapeZoom = it }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.navigationModePager()
+        readerPreferences.navigationModePager
             .register({ navigationMode = it }, { updateNavigation(navigationMode) })
 
-        readerPreferences.pagerNavInverted()
+        readerPreferences.pagerNavInverted
             .register({ tappingInverted = it }, { navigator.invertMode = it })
-        readerPreferences.pagerNavInverted().changes()
+        readerPreferences.pagerNavInverted.changes()
             .drop(1)
             .onEach { navigationModeChangedListener?.invoke() }
             .launchIn(scope)
 
         // KMK -->
-        readerPreferences.smallerTapZone().changes()
+        readerPreferences.smallerTapZone.changes()
             .drop(1)
             .onEach { updateNavigation(navigationMode) }
             .launchIn(scope)
         // KMK <--
 
-        readerPreferences.dualPageSplitPaged()
+        readerPreferences.dualPageSplitPaged
             .register(
                 {
                     dualPageSplit = it
                     if (!autoDoublePages) {
                         // KMK -->
-                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it
+                        doublePages = readerPreferences.pageLayout.get() == PageLayout.DOUBLE_PAGES && !it
                         // KMK <--
                     }
                 },
@@ -163,7 +163,7 @@ class PagerConfig(
                     imagePropertyChangedListener?.invoke()
                     if (!autoDoublePages) {
                         // KMK -->
-                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it
+                        doublePages = readerPreferences.pageLayout.get() == PageLayout.DOUBLE_PAGES && !it
                         // KMK <--
                     }
                     // doublePages was already recomputed in the assignment pass, so the
@@ -174,34 +174,34 @@ class PagerConfig(
                 },
             )
 
-        readerPreferences.dualPageInvertPaged()
+        readerPreferences.dualPageInvertPaged
             .register({ dualPageInvert = it }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.dualPageRotateToFit()
+        readerPreferences.dualPageRotateToFit
             .register(
                 { dualPageRotateToFit = it },
                 { imagePropertyChangedListener?.invoke() },
             )
 
-        readerPreferences.dualPageRotateToFitInvert()
+        readerPreferences.dualPageRotateToFitInvert
             .register(
                 { dualPageRotateToFitInvert = it },
                 { imagePropertyChangedListener?.invoke() },
             )
 
         // KMK -->
-        readerPreferences.pagedDisableZoomIn()
+        readerPreferences.pagedDisableZoomIn
             .register(
                 { disableZoomIn = it },
                 { imagePropertyChangedListener?.invoke() },
             )
-        readerPreferences.pagedDoubleTapZoomEnabled()
+        readerPreferences.pagedDoubleTapZoomEnabled
             .register(
                 { doubleTapZoom = it },
                 { imagePropertyChangedListener?.invoke() },
             )
 
-        readerPreferences.landscapeZoomType()
+        readerPreferences.landscapeZoomType
             .register(
                 { landscapeZoomScaleType = it },
                 { imagePropertyChangedListener?.invoke() },
@@ -209,19 +209,19 @@ class PagerConfig(
         // KMK <--
 
         // SY -->
-        readerPreferences.pageTransitionsPager()
+        readerPreferences.pageTransitionsPager
             .register({ usePageTransitions = it }, { imagePropertyChangedListener?.invoke() })
 
         // KMK -->
-        readerPreferences.pageCurlPager()
+        readerPreferences.pageCurlPager
             .register({ pageCurl = it }, { pageCurlChangedListener?.invoke(it) })
-        readerPreferences.pageCurlWait()
+        readerPreferences.pageCurlWait
             .register({ pageCurlWait = it })
-        readerPreferences.bubbleZoom()
+        readerPreferences.bubbleZoom
             .register({ bubbleZoom = it }, { imagePropertyChangedListener?.invoke() })
         // KMK <--
 
-        readerPreferences.pageLayout()
+        readerPreferences.pageLayout
             .register(
                 {
                     autoDoublePages = it == PageLayout.AUTOMATIC
@@ -238,10 +238,10 @@ class PagerConfig(
                 },
             )
 
-        readerPreferences.centerMarginType()
+        readerPreferences.centerMarginType
             .register({ centerMarginType = it }, { imagePropertyChangedListener?.invoke() })
 
-        readerPreferences.invertDoublePages()
+        readerPreferences.invertDoublePages
             .register({ invertDoublePages = it && dualPageSplit == false }, { imagePropertyChangedListener?.invoke() })
         // SY <--
     }

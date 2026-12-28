@@ -45,7 +45,7 @@ class AdblockFilterListsScreen : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val pref = remember { Injekt.get<SourcePreferences>().webViewAdblockFilterUrls() }
+        val pref = remember { Injekt.get<SourcePreferences>().webViewAdblockFilterUrls }
         val urls by pref.collectAsState()
         val lazyListState = rememberLazyListState()
         var showAddDialog by remember { mutableStateOf(false) }

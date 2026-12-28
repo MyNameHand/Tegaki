@@ -23,7 +23,6 @@ import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
 import logcat.LogPriority
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
@@ -66,7 +65,11 @@ class WebViewActivity : BaseActivity() {
         (sourceManager.get(intent.extras!!.getLong(SOURCE_KEY)) as? HttpSource)?.let { source ->
             try {
                 headers = source.headers.toWebViewHeaders()
-            } catch (e: Exception) {
+                // KMK -->
+                // Throwable, not Exception: an Error from the extension's headersBuilder() (TODO(), a class missing
+                // from the app) would crash the app instead of opening the page without the source's headers
+            } catch (e: Throwable) {
+                // KMK <--
                 logcat(LogPriority.ERROR, e) { "Failed to build headers" }
             }
         }
@@ -86,16 +89,40 @@ class WebViewActivity : BaseActivity() {
         }
         // AM (DISCORD) -->
         with(DiscordRPCService) {
-            discordScope.launchIO { setScreen(this@WebViewActivity, DiscordScreen.WEBVIEW) }
+            // KMK -->
+            requestScreen(this@WebViewActivity, DiscordScreen.WEBVIEW)
+            // KMK <--
         }
         // <-- AM (DISCORD)
     }
 
     // AM (DISCORD) -->
-    override fun onDestroy() {
+    // KMK -->
+    private var leftOnDiscord = false
+
+    override fun onPause() {
+        if (isFinishing) leaveOnDiscord()
+        super.onPause()
+    }
+
+    private fun leaveOnDiscord() {
+        // onDestroy can come long after onPause, when another screen or the reader was already opened
+        if (leftOnDiscord) return
+        leftOnDiscord = true
+        // KMK <--
         with(DiscordRPCService) {
-            discordScope.launchIO { setScreen(this@WebViewActivity) }
+            // KMK -->
+            requestScreen(this@WebViewActivity)
+            // KMK <--
         }
+        // KMK -->
+    }
+    // KMK <--
+
+    override fun onDestroy() {
+        // KMK -->
+        leaveOnDiscord()
+        // KMK <--
         super.onDestroy()
     }
     // <-- AM (DISCORD)

@@ -84,6 +84,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import exh.log.xLogE
 import exh.pagepreview.PagePreviewScreen
 import exh.recs.RecommendsScreen
 import exh.source.ExhPreferences
@@ -264,7 +265,7 @@ class MangaScreen(
         val hazeState = remember { HazeState() }
         val fullCoverBackground = MaterialTheme.colorScheme.surfaceTint.blend(MaterialTheme.colorScheme.surface)
 
-        val isHentaiEnabled: Boolean = Injekt.get<ExhPreferences>().isHentaiEnabled().get()
+        val isHentaiEnabled: Boolean = Injekt.get<ExhPreferences>().isHentaiEnabled.get()
         val isConfigurableSource = successState.source.anyIs<ConfigurableSource>() ||
             (successState.source.isEhBasedSource() && isHentaiEnabled)
         // KMK <--
@@ -367,7 +368,9 @@ class MangaScreen(
             },
             onMigrateClicked = {
                 navigator.push(MigrationConfigScreen(successState.manga.id))
-            }.takeIf { successState.manga.favorite },
+            }.takeIf {
+                successState.manga.favorite /* SY --> */ && successState.manga.source != MERGED_SOURCE_ID /* SY <-- */
+            },
             // SY -->
             previewsRowCount = successState.previewsRowCount,
             onMetadataViewerClicked = {
@@ -468,6 +471,24 @@ class MangaScreen(
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
 
+        // KMK -->
+        // The cover dialog's launchers live here, not in the dialog: Android can destroy the activity while the
+        // picker is open, and the recreated screen has no dialog to take the result
+        val coverScreenModel = rememberScreenModel { MangaCoverScreenModel(successState.manga.id) }
+        val getCoverContent = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+            if (it == null) return@rememberLauncherForActivityResult
+            screenModel.showCoverDialog()
+            coverScreenModel.editCover(context, it)
+        }
+        val saveCoverPermissionRequester = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+            onResult = {
+                screenModel.showCoverDialog()
+                coverScreenModel.saveCover(context)
+            },
+        )
+        // KMK <--
+
         val onDismissRequest = {
             screenModel.dismissDialog()
             // KMK -->
@@ -547,23 +568,13 @@ class MangaScreen(
                 )
             }
             MangaScreenModel.Dialog.FullCover -> {
-                val sm = rememberScreenModel { MangaCoverScreenModel(successState.manga.id) }
+                val sm = /* KMK --> */ coverScreenModel /* KMK <-- */
                 val manga by sm.state.collectAsState()
                 if (manga != null) {
-                    val getContent = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
-                        if (it == null) return@rememberLauncherForActivityResult
-                        sm.editCover(context, it)
-                    }
                     // KMK -->
                     val externalStoragePermissionNotGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                         context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
                         PackageManager.PERMISSION_DENIED
-                    val saveCoverPermissionRequester = rememberLauncherForActivityResult(
-                        contract = ActivityResultContracts.RequestPermission(),
-                        onResult = {
-                            sm.saveCover(context)
-                        },
-                    )
                     // KMK <--
                     MangaCoverDialog(
                         manga = manga!!,
@@ -581,7 +592,7 @@ class MangaScreen(
                         },
                         onEditClick = {
                             when (it) {
-                                EditCoverAction.EDIT -> getContent.launch("image/*")
+                                EditCoverAction.EDIT -> /* KMK --> */ getCoverContent /* KMK <-- */.launch("image/*")
                                 EditCoverAction.DELETE -> sm.deleteCustomCover(context)
                                 // KMK -->
                                 EditCoverAction.FIND_BEST -> screenModel.findBestCover()
@@ -694,7 +705,14 @@ class MangaScreen(
 
         return try {
             source.getMangaUrl(manga.toSManga())
-        } catch (_: Exception) {
+            // KMK -->
+            // Throwable, not Exception: an Error from the extension (TODO(), a class missing from the app) would crash
+            // the app when opening the title, sharing it or opening it in WebView
+        } catch (e: Throwable) {
+            if (e is Error) {
+                xLogE("Failed to get the URL of ${manga.title} from ${source.name} (${source.lang}, ${source.id})", e)
+            }
+            // KMK <--
             null
         }
     }
@@ -818,9 +836,11 @@ class MangaScreen(
      */
     @Suppress("LocalVariableName")
     private fun copyMangaUrl(context: Context, manga_: Manga?, source_: Source?) {
-        val manga = manga_ ?: return
-        val source = source_ as? HttpSource ?: return
-        val url = source.getMangaUrl(manga.toSManga())
+        // KMK -->
+        // Through getMangaUrl, which catches the extension's failure (an Error such as TODO(), a class missing from
+        // the app) that would crash the app here
+        val url = getMangaUrl(manga_, source_) ?: return
+        // KMK <--
         context.copyToClipboard(url, url)
     }
 

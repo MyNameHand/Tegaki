@@ -148,8 +148,10 @@ class UpdateMangaFromRemote(
                 RemoteMangaUpdate(manga = updatedManga, newChapters = newChapters)
             }
             Result.success(updateResult)
+            // Throwable, not Exception: an Error from the extension (TODO(), a class missing from the app) would escape
+            // the Result and crash the callers that only read it, such as adding a title to the library from browse
+        } catch (e: Throwable) {
             // KMK <--
-        } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             Result.failure(e)
         }
@@ -168,7 +170,7 @@ class UpdateMangaFromRemote(
 
         // if the manga isn't a favorite (or 'update titles' preference is enabled), set its title from source and update in db
         val title =
-            if (remoteTitle.isNotEmpty() && (!localManga.favorite || libraryPreferences.updateMangaTitles().get())) {
+            if (remoteTitle.isNotEmpty() && (!localManga.favorite || libraryPreferences.updateMangaTitles.get())) {
                 remoteTitle
             } else {
                 null

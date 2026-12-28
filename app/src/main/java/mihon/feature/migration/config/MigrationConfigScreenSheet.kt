@@ -58,7 +58,7 @@ fun MigrationConfigScreenSheet(
     // KMK <--
 ) {
     var extraSearchQuery by rememberSaveable { mutableStateOf("") }
-    val migrationFlags by preferences.migrationFlags().collectAsState()
+    val migrationFlags by preferences.migrationFlags.collectAsState()
     AdaptiveSheet(onDismissRequest = onDismissRequest) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -91,7 +91,7 @@ fun MigrationConfigScreenSheet(
                             FilterChip(
                                 selected = selected,
                                 onClick = {
-                                    preferences.migrationFlags().getAndSet { currentFlags ->
+                                    preferences.migrationFlags.getAndSet { currentFlags ->
                                         if (flag in currentFlags) {
                                             currentFlags - flag
                                         } else {
@@ -117,7 +117,7 @@ fun MigrationConfigScreenSheet(
                     subtitle = null,
                     checked = removeDownloads,
                     onClick = {
-                        preferences.migrationFlags().getAndSet {
+                        preferences.migrationFlags.getAndSet {
                             // KMK -->
                             if (MigrationFlag.REMOVE_DOWNLOAD in it) {
                                 // KMK <--
@@ -151,18 +151,18 @@ fun MigrationConfigScreenSheet(
                 MigrationSheetSwitchItem(
                     title = stringResource(MR.strings.migrationConfigScreen_hideUnmatchedTitle),
                     subtitle = null,
-                    preference = preferences.migrationHideUnmatched(),
+                    preference = preferences.migrationHideUnmatched,
                 )
                 MigrationSheetSwitchItem(
                     title = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesTitle),
                     subtitle = stringResource(MR.strings.migrationConfigScreen_hideWithoutUpdatesSubtitle),
-                    preference = preferences.migrationHideWithoutUpdates(),
+                    preference = preferences.migrationHideWithoutUpdates,
                 )
                 // KMK -->
                 MigrationSheetSwitchItem(
                     title = stringResource(KMR.strings.migrationConfigScreen_pickBestCoverTitle),
                     subtitle = stringResource(KMR.strings.migrationConfigScreen_pickBestCoverSubtitle),
-                    preference = preferences.migrationPickBestCover(),
+                    preference = preferences.migrationPickBestCover,
                 )
                 // KMK <--
                 // KMK -->
@@ -170,7 +170,7 @@ fun MigrationConfigScreenSheet(
                     // KMK <--
                     MigrationSheetDividerItem()
                     // KMK -->
-                    val migrationSmartSearchSingleEntryPref = preferences.migrationSmartSearchSingleEntry()
+                    val migrationSmartSearchSingleEntryPref = preferences.migrationSmartSearchSingleEntry
                     val isSmartSearchSingleEntry by migrationSmartSearchSingleEntryPref.collectAsState()
                     if (isSingleEntry) {
                         MigrationSheetSwitchItem(
@@ -179,7 +179,7 @@ fun MigrationConfigScreenSheet(
                             preference = migrationSmartSearchSingleEntryPref,
                         )
                     }
-                    val spreadAcrossSourcesPref = preferences.migrationSpreadAcrossSources()
+                    val spreadAcrossSourcesPref = preferences.migrationSpreadAcrossSources
                     val isSpreadAcrossSources by spreadAcrossSourcesPref.collectAsState()
                     if (!isSingleEntry) {
                         // Spreading a batch over several sources means no single site holds most of
@@ -197,14 +197,14 @@ fun MigrationConfigScreenSheet(
                         MigrationSheetSwitchItem(
                             title = stringResource(MR.strings.migrationConfigScreen_deepSearchModeTitle),
                             subtitle = stringResource(MR.strings.migrationConfigScreen_deepSearchModeSubtitle),
-                            preference = preferences.migrationDeepSearchMode(),
+                            preference = preferences.migrationDeepSearchMode,
                         )
                         // Both decide which source wins, so spreading takes over when it is on.
                         if (isSingleEntry || !isSpreadAcrossSources) {
                             MigrationSheetSwitchItem(
                                 title = stringResource(MR.strings.migrationConfigScreen_prioritizeByChaptersTitle),
                                 subtitle = stringResource(KMR.strings.migrationConfigScreen_prioritizeByChaptersSubtitle),
-                                preference = preferences.migrationPrioritizeByChapters(),
+                                preference = preferences.migrationPrioritizeByChapters,
                             )
                         }
                     }

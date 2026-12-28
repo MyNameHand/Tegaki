@@ -67,7 +67,7 @@ jobs:
         run: ./gradlew spotlessCheck
 
       - name: Run unit tests
-        run: ./gradlew testReleaseUnitTest
+        run: ./gradlew testDebugUnitTest
 
       - name: Build signed APKs
         run: ./gradlew assembleRelease -Penable-updater
