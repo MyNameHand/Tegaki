@@ -37,6 +37,7 @@ Everything Komikku already does, plus:
 - **Bubble zoom** — double-tap a speech bubble to enlarge it, sharpened from the full-size page; swipe down or up for the next or previous bubble (Android 9+).
 - **Opening animation** — on foldables, unfolding the phone opens the book: the cover swings open and the page comes into focus, with a shadow down the spine while the phone is partly open.
 - **Two columns for long strips** — on unfolded foldables and tablets held sideways, a long strip runs down the left half and carries on at the top of the right.
+- **Long strip from page shape** — for sources that don't say whether a title is a manhwa or webtoon, titles with tall, narrow pages open in long strip, while their own reading mode stays on Default. Off by default (Settings → Reader → *Detect long strip from page shape*).
 
 ### Library and browsing
 - **Priority-based scanlator filter** — set a per-manga priority order for scanlators so duplicate chapters are deduplicated down to your preferred scanlator's release; scanlators can also be hidden entirely. Based on [@AwkwardPeak7](https://github.com/AwkwardPeak7)'s Mihon PR [#2828](https://github.com/mihonapp/mihon/pull/2828).
