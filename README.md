@@ -14,6 +14,12 @@ It adds a handful of personal features on top of Komikku, mostly around migratin
 
 *Requires Android 8.0 or higher.*
 
+## Download
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22moe.tegaki%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMyNameHand%2FTegaki%22%2C%22author%22%3A%22MyNameHand%22%2C%22name%22%3A%22Tegaki%22%7D"><img src=".github/readme-images/badge_obtainium.png" height="72" alt="Get it on Obtainium"/></a>
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs the right APK for your phone and keeps Tegaki updated. You can also download the APK from [Releases](https://github.com/MyNameHand/Tegaki/releases/latest): *arm64-v8a* fits most phones, *universal* fits any.
+
 ## Added features
 
 Everything Komikku already does, plus:
